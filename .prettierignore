@@ -5,3 +5,4 @@ pnpm-lock.yaml
 src/drizzle/migrations
 public/sw.js
 storage
+.next-*

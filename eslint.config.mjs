@@ -20,7 +20,21 @@ const eslintConfig = defineConfig([
             ],
         },
     },
-    globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts", "public/sw.js", "scripts/**"]),
+    {
+        // drizzle-kit loads schema files without the "@/" alias, so schemas use relative imports.
+        files: ["src/drizzle/schemas/**/*.ts"],
+        rules: { "no-restricted-imports": "off" },
+    },
+    globalIgnores([
+        ".next/**",
+        ".next-*/**",
+        "out/**",
+        "build/**",
+        "coverage/**",
+        "next-env.d.ts",
+        "public/sw.js",
+        "scripts/**",
+    ]),
 ]);
 
 export default eslintConfig;

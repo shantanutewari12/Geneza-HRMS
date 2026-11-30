@@ -14,19 +14,22 @@ pnpm install
 cp .env.example .env.local      # then fill in AUTH_SECRET and DATABASE_URL
 docker compose up -d db         # optional: local Postgres + pgvector (needs POSTGRES_PASSWORD)
 pnpm db:migrate
+pnpm db:seed                       # dev only: 7 sample users, one per role tier
 pnpm dev
 ```
 
 ## Scripts
 
-| Script                                     | Purpose                     |
-| ------------------------------------------ | --------------------------- |
-| `dev` / `build` / `start`                  | Next.js                     |
-| `lint` / `lint:fix`                        | ESLint                      |
-| `format` / `format:check`                  | Prettier                    |
-| `typecheck`                                | `tsc --noEmit`              |
-| `test` / `test:run`                        | Vitest (watch / single run) |
-| `db:generate` / `db:migrate` / `db:studio` | Drizzle Kit                 |
+| Script                                     | Purpose                                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`                  | Next.js                                                                                         |
+| `lint` / `lint:fix`                        | ESLint                                                                                          |
+| `format` / `format:check`                  | Prettier                                                                                        |
+| `typecheck`                                | `tsc --noEmit`                                                                                  |
+| `test` / `test:run`                        | Vitest (watch / single run)                                                                     |
+| `db:generate` / `db:migrate` / `db:studio` | Drizzle Kit                                                                                     |
+| `db:seed`                                  | Dev-only sample users (refuses production). Set `SEED_PASSWORD` or a random one is printed once |
+| `admin:create -- --email x --name y`       | Create a SUPER_ADMIN with a random temporary password (must change on first login)              |
 
 ## Architecture
 
@@ -51,6 +54,26 @@ Conventions: kebab-case files, PascalCase components, `useGet*/useCreate*/useUpd
 `xxxTable`/`xxxRelations` in Drizzle, `@/*` imports (no cross-feature relative imports), Prettier with 4 spaces,
 double quotes and 120 columns.
 
+## Authentication and access control
+
+- Credentials login (NextAuth v5, JWT). The token carries identity only; roles, active state and a `tokenVersion` are
+  re-read from the database on every request, so deactivation and password changes revoke sessions immediately.
+- Roles are seeded in code (`src/features/auth/constants.ts`) and mapped to `domain:action[:scope]` permissions in
+  `src/server/access-control/permissions.ts`. `EMPLOYEE` is an implied base role. Payroll is separate from HR and
+  SUPER_ADMIN has no payroll permissions. Self-approval is always denied.
+- Every server action goes through `secureAction` (authenticate → permission → Zod → handler). `src/proxy.ts` is only an
+  optimistic redirect; real checks live in layouts, pages and actions. Hiding navigation is cosmetic.
+- Login hardening: per-IP and per-IP+email rate limits, account lockout after 5 failures, equalised timing for unknown
+  users and a generic error message. Rate limits are in-memory (single instance); move to a shared store if scaled out.
+- Audit: `audit_logs` is append-only (database trigger), sensitive keys are redacted, and entries are written inside the
+  business transaction.
+
+## Testing
+
+Automated tests run against PGlite (in-process Postgres) using the real migrations, so no database server is needed:
+`pnpm test:run`. Development uses the Docker Postgres. To verify a production build while `next dev` is running, set
+`NEXT_DIST_DIR=.next-build` so the two do not share `.next`.
+
 ## Environment
 
 Validated with Zod in `src/data/env/schema.ts`. The app refuses to start with missing/weak configuration and error
@@ -65,5 +88,5 @@ messages never echo secret values. See `.env.example`.
 
 ## Project status
 
-Phase 1 (foundation) is complete. See the phase list in the original brief for the build order; each module adds its
+Phases 1 (foundation) and 2 (authentication, RBAC, audit) are complete. See the phase list in the original brief for the build order; each module adds its
 own schema, permissions, tests and navigation entry together.

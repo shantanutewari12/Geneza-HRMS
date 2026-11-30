@@ -1,37 +1,42 @@
 import { DatabaseIcon, ServerIcon } from "lucide-react";
 import { DataCard } from "@/components/layout/data-card";
+import { requireActor } from "@/server/access-control/guards";
 import { getDatabaseHealth } from "@/server/database/health-probe";
 
-// Always evaluated at request time: reports live system state.
+// Always evaluated at request time: depends on the signed-in user.
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-    const database = await getDatabaseHealth();
+    const actor = await requireActor();
+    // System health is operational information: only users who can configure the system see it.
+    const database = actor.permissions.has("system:configure") ? await getDatabaseHealth() : null;
 
     return (
         <div className="space-y-4">
             <div>
-                <h1 className="text-xl font-semibold tracking-tight">Geneza HRMS</h1>
+                <h1 className="text-xl font-semibold tracking-tight">Welcome, {actor.name.split(" ")[0]}</h1>
                 <p className="text-sm text-muted-foreground">
-                    Foundation is in place. Modules appear in the navigation as they are built.
+                    Modules appear in the navigation as they are built. Your dashboard will show your own widgets here.
                 </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <DataCard
-                    title="Database"
-                    icon={DatabaseIcon}
-                    value={database.status === "up" ? "Connected" : "Unreachable"}
-                    description={
-                        database.status === "up" ? `${database.latencyMs} ms round trip` : "Check DATABASE_URL"
-                    }
-                />
-                <DataCard
-                    title="Application"
-                    icon={ServerIcon}
-                    value="Running"
-                    description={`Node ${process.version}`}
-                />
-            </div>
+            {database ? (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <DataCard
+                        title="Database"
+                        icon={DatabaseIcon}
+                        value={database.status === "up" ? "Connected" : "Unreachable"}
+                        description={
+                            database.status === "up" ? `${database.latencyMs} ms round trip` : "Check DATABASE_URL"
+                        }
+                    />
+                    <DataCard
+                        title="Application"
+                        icon={ServerIcon}
+                        value="Running"
+                        description={`Node ${process.version}`}
+                    />
+                </div>
+            ) : null}
         </div>
     );
 }

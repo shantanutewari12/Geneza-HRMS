@@ -16,6 +16,8 @@ export function createQueryKeys<TName extends string>(name: TName) {
 
 export const queryKeys = {
     auth: createQueryKeys("auth"),
+    users: createQueryKeys("users"),
+    auditLogs: createQueryKeys("audit-logs"),
     employees: createQueryKeys("employees"),
     departments: createQueryKeys("departments"),
     attendance: createQueryKeys("attendance"),

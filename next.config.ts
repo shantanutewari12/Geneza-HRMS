@@ -9,6 +9,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+    // Lets a verification build run beside a live `next dev` without clobbering its `.next` output.
+    distDir: process.env.NEXT_DIST_DIR ?? ".next",
     poweredByHeader: false,
     reactStrictMode: true,
     async headers() {

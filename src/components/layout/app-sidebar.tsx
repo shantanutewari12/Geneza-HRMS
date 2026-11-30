@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isNavItemActive, navSections } from "@/components/layout/nav-config";
+import { useMemo } from "react";
+import { filterNavSections, isNavItemActive, navSections } from "@/components/layout/nav-config";
+import { NavUser, type NavUserData } from "@/components/layout/nav-user";
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
@@ -17,10 +20,18 @@ import {
     useSidebar,
 } from "@/components/ui/sidebar";
 import { clientEnv } from "@/data/env/client";
+import type { PermissionType } from "@/server/access-control/permissions";
 
-export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
+type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
+    /** The signed-in user's permissions; only used to hide links they cannot use. The server still enforces access. */
+    permissions: PermissionType[];
+    user: NavUserData;
+};
+
+export function AppSidebar({ permissions, user, ...props }: AppSidebarProps) {
     const pathname = usePathname();
     const { isMobile, setOpenMobile } = useSidebar();
+    const sections = useMemo(() => filterNavSections(navSections, permissions), [permissions]);
 
     return (
         <Sidebar variant="floating" collapsible="icon" {...props}>
@@ -40,7 +51,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                 </SidebarMenu>
             </SidebarHeader>
             <SidebarContent>
-                {navSections.map((section) => (
+                {sections.map((section) => (
                     <SidebarGroup key={section.label}>
                         <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
                         <SidebarGroupContent>
@@ -67,6 +78,9 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                     </SidebarGroup>
                 ))}
             </SidebarContent>
+            <SidebarFooter>
+                <NavUser user={user} />
+            </SidebarFooter>
             <SidebarRail />
         </Sidebar>
     );

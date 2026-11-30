@@ -5,8 +5,9 @@ coverage
 *.tsbuildinfo
 next-env.d.ts
 
-# env
+# env (secrets: never commit)
 .env
+.env.local
 .env.*
 !.env.example
 
@@ -17,3 +18,4 @@ storage/
 .DS_Store
 npm-debug.log*
 .vercel
+.next-*
