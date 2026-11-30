@@ -1,0 +1,7 @@
+node_modules
+.next
+coverage
+pnpm-lock.yaml
+src/drizzle/migrations
+public/sw.js
+storage

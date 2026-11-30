@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>Offline · Geneza HRMS</title>
+        <style>
+            :root {
+                color-scheme: light dark;
+            }
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    sans-serif;
+                background: Canvas;
+                color: CanvasText;
+                padding: 1.5rem;
+                text-align: center;
+            }
+            main {
+                max-width: 24rem;
+            }
+            h1 {
+                font-size: 1.25rem;
+                margin: 0 0 0.5rem;
+            }
+            p {
+                margin: 0 0 1.25rem;
+                opacity: 0.75;
+                line-height: 1.5;
+            }
+            button {
+                font: inherit;
+                padding: 0.6rem 1.2rem;
+                border: 0;
+                border-radius: 0.5rem;
+                background: #3b4fc4;
+                color: #fff;
+                cursor: pointer;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>You're offline</h1>
+            <p>
+                Geneza HRMS needs a connection to show employee information. Anything you have already queued, such as
+                an attendance punch, will sync automatically once you are back online.
+            </p>
+            <button type="button" onclick="location.reload()">Try again</button>
+        </main>
+    </body>
+</html>

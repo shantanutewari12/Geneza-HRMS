@@ -1,0 +1,22 @@
+# Local development database. pgvector is included for the AI assistant (Phase 11).
+# The port is bound to loopback only; it is never exposed on the network.
+services:
+    db:
+        image: pgvector/pgvector:pg17
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: hrms
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your shell or .env}
+            POSTGRES_DB: hrms
+        ports:
+            - "127.0.0.1:5432:5432"
+        volumes:
+            - hrms-db:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U hrms -d hrms"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    hrms-db:
