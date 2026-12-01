@@ -2,3 +2,7 @@
 export * from "./enums";
 export * from "./users";
 export * from "./audit-logs";
+export * from "./departments";
+export * from "./designations";
+export * from "./employees";
+export * from "./onboarding-tasks";

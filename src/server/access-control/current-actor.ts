@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { auth } from "@/lib/next-auth/auth";
 import { buildActor, type Actor } from "@/server/access-control/actor";
+import { findActorEmployeeContext } from "@/server/database/data-store/employees";
 import { findUserById } from "@/server/database/data-store/users";
 
 /**
@@ -9,7 +10,8 @@ import { findUserById } from "@/server/database/data-store/users";
  * The JWT only proves identity: deactivated users, revoked sessions (tokenVersion mismatch) and current roles are
  * all decided here, so access changes take effect immediately.
  *
- * Phase 3 extends this with the linked employee record and headed departments.
+ * It also resolves the linked employee record and the departments this user heads, which drive contextual
+ * (team / department) permissions.
  */
 export const getCurrentActor = cache(async (): Promise<Actor | null> => {
     const session = await auth();
@@ -19,11 +21,15 @@ export const getCurrentActor = cache(async (): Promise<Actor | null> => {
     const user = await findUserById(userId);
     if (!user || !user.isActive || user.tokenVersion !== session.user.tokenVersion) return null;
 
+    const { employeeId, headedDepartmentIds } = await findActorEmployeeContext(user.id);
+
     return buildActor({
         userId: user.id,
         email: user.email,
         name: user.name,
         roles: user.roles,
         mustChangePassword: user.mustChangePassword,
+        employeeId,
+        headedDepartmentIds,
     });
 });

@@ -1,4 +1,13 @@
-import { HistoryIcon, LayoutDashboardIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import {
+    Building2Icon,
+    HistoryIcon,
+    LayoutDashboardIcon,
+    NetworkIcon,
+    UserRoundIcon,
+    UsersIcon,
+    UsersRoundIcon,
+    type LucideIcon,
+} from "lucide-react";
 import type { PermissionType } from "@/server/access-control/permissions";
 
 export type NavItem = {
@@ -17,8 +26,22 @@ export const navSections: NavSection[] = [
         items: [{ title: "Dashboard", href: "/", icon: LayoutDashboardIcon }],
     },
     {
+        label: "People",
+        items: [
+            { title: "Employees", href: "/employees", icon: UsersRoundIcon, permission: "directory:view" },
+            { title: "Org chart", href: "/org-chart", icon: NetworkIcon, permission: "directory:view" },
+            { title: "My profile", href: "/profile", icon: UserRoundIcon, permission: "employee:view:self" },
+        ],
+    },
+    {
         label: "Administration",
         items: [
+            {
+                title: "Departments",
+                href: "/admin/organization",
+                icon: Building2Icon,
+                permission: "department:manage",
+            },
             { title: "Users & roles", href: "/admin/users", icon: UsersIcon, permission: "user:manage" },
             { title: "Audit logs", href: "/admin/audit-logs", icon: HistoryIcon, permission: "audit:view" },
         ],

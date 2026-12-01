@@ -14,22 +14,23 @@ pnpm install
 cp .env.example .env.local      # then fill in AUTH_SECRET and DATABASE_URL
 docker compose up -d db         # optional: local Postgres + pgvector (needs POSTGRES_PASSWORD)
 pnpm db:migrate
-pnpm db:seed                       # dev only: 7 sample users, one per role tier
+pnpm db:seed                       # dev only: org data + 7 people (Shantanu, Joshua, Paul, Geoff, Anand, Saurabh, Sachin)
+pnpm db:seed -- --reset            # dev only: rebuild org data and @geneza.test accounts (audit-logged accounts are kept)
 pnpm dev
 ```
 
 ## Scripts
 
-| Script                                     | Purpose                                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `dev` / `build` / `start`                  | Next.js                                                                                         |
-| `lint` / `lint:fix`                        | ESLint                                                                                          |
-| `format` / `format:check`                  | Prettier                                                                                        |
-| `typecheck`                                | `tsc --noEmit`                                                                                  |
-| `test` / `test:run`                        | Vitest (watch / single run)                                                                     |
-| `db:generate` / `db:migrate` / `db:studio` | Drizzle Kit                                                                                     |
-| `db:seed`                                  | Dev-only sample users (refuses production). Set `SEED_PASSWORD` or a random one is printed once |
-| `admin:create -- --email x --name y`       | Create a SUPER_ADMIN with a random temporary password (must change on first login)              |
+| Script                                     | Purpose                                                                                                                                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`                  | Next.js                                                                                                                                                                                             |
+| `lint` / `lint:fix`                        | ESLint                                                                                                                                                                                              |
+| `format` / `format:check`                  | Prettier                                                                                                                                                                                            |
+| `typecheck`                                | `tsc --noEmit`                                                                                                                                                                                      |
+| `test` / `test:run`                        | Vitest (watch / single run)                                                                                                                                                                         |
+| `db:generate` / `db:migrate` / `db:studio` | Drizzle Kit                                                                                                                                                                                         |
+| `db:seed`                                  | Dev-only departments, designations, employees and one login per role (refuses production). Set `SEED_PASSWORD` or a random one is printed once. Sign in with the email, e.g. `shantanu@geneza.test` |
+| `admin:create -- --email x --name y`       | Create a SUPER_ADMIN with a random temporary password (must change on first login)                                                                                                                  |
 
 ## Architecture
 

@@ -29,13 +29,14 @@ type CreateUserAccountInput = {
     mustChangePassword?: boolean;
 };
 
-export async function createUserAccount(input: CreateUserAccountInput) {
+/** Pass `executor` to create the account inside a caller's transaction (e.g. together with an employee record). */
+export async function createUserAccount(input: CreateUserAccountInput, executor?: Transaction) {
     const email = emailSchema.parse(input.email);
     const password = passwordSchema.parse(input.password);
     const passwordHash = await hashPassword(password);
     const roles = withBaseRole(input.roles);
 
-    return db.transaction(async (tx) => {
+    const run = async (tx: Transaction) => {
         if (await findUserByEmail(email, tx)) throw new ConflictError("A user with this email already exists.");
 
         const user = await createUser(
@@ -59,7 +60,8 @@ export async function createUserAccount(input: CreateUserAccountInput) {
             tx,
         );
         return user;
-    });
+    };
+    return executor ? run(executor) : db.transaction(run);
 }
 
 async function assertNotLastActiveSuperAdmin(userId: string, tx: Transaction, message: string) {

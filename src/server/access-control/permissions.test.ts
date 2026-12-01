@@ -53,10 +53,51 @@ describe("role permission matrix", () => {
         }
     });
 
-    it("scopes approvals: manager=team, HOD=department, team lead=delegated, none for employees", () => {
-        expect(getPermissionsForRoles(["MANAGER"]).has("leave:approve:team")).toBe(true);
-        expect(getPermissionsForRoles(["MANAGER"]).has("leave:approve:all")).toBe(false);
-        expect(getPermissionsForRoles(["HOD"]).has("leave:approve:department")).toBe(true);
+    it("defines exactly the seven company roles", () => {
+        expect([...USER_ROLES].sort()).toEqual(
+            ["CTO", "EMPLOYEE", "HR", "MANAGER", "PAYROLL_ADMIN", "SUPER_ADMIN", "TEAM_LEAD"].sort(),
+        );
+    });
+
+    it("gives the HOD / Manager role both team and department scope, but never company-wide approval", () => {
+        const manager = getPermissionsForRoles(["MANAGER"]);
+        for (const permission of [
+            "leave:approve:team",
+            "leave:approve:department",
+            "employee:view:department",
+        ] as const) {
+            expect(manager.has(permission)).toBe(true);
+        }
+        expect(manager.has("leave:approve:all")).toBe(false);
+        expect(manager.has("employee:manage")).toBe(false);
+        expect(manager.has("employee:view:sensitive")).toBe(false);
+    });
+
+    it("lets the CTO see everyone and approve for direct reports, without HR, payroll or admin powers", () => {
+        const cto = getPermissionsForRoles(["CTO"]);
+        expect(cto.has("employee:view:all")).toBe(true);
+        expect(cto.has("attendance:view:all")).toBe(true);
+        expect(cto.has("leave:approve:team")).toBe(true);
+        expect(cto.has("leave:approve:all")).toBe(false);
+        expect(cto.has("report:view:all")).toBe(true);
+        for (const denied of [
+            "employee:manage",
+            "employee:view:sensitive",
+            "payroll:view:all",
+            "user:manage",
+        ] as const) {
+            expect(cto.has(denied)).toBe(false);
+        }
+    });
+
+    it("lets every signed-in role use the company directory but only HR and admins manage departments", () => {
+        for (const role of USER_ROLES) expect(getPermissionsForRoles([role]).has("directory:view")).toBe(true);
+        expect(getPermissionsForRoles(["HR"]).has("department:manage")).toBe(true);
+        expect(getPermissionsForRoles(["SUPER_ADMIN"]).has("department:manage")).toBe(true);
+        expect(getPermissionsForRoles(["MANAGER"]).has("department:manage")).toBe(false);
+    });
+
+    it("scopes approvals: manager=team+department, team lead=delegated, none for employees", () => {
         expect(getPermissionsForRoles(["TEAM_LEAD"]).has("leave:approve:delegated")).toBe(true);
         expect(getPermissionsForRoles(["TEAM_LEAD"]).has("leave:approve:team")).toBe(false);
         const employee = getPermissionsForRoles(["EMPLOYEE"]);

@@ -14,6 +14,7 @@ export type ScopedPermission = `${ScopedDomain}:${ScopedAction}:${PermissionScop
 
 export const UNSCOPED_PERMISSIONS = [
     // employees
+    "directory:view",
     "employee:manage",
     "employee:view:sensitive",
     "document:manage",
@@ -73,6 +74,7 @@ export type PermissionType = UnscopedPermission | ScopedPermission;
 export const PERMISSIONS: readonly PermissionType[] = [...UNSCOPED_PERMISSIONS, ...SCOPED_PERMISSION_LIST];
 
 const SELF_SERVICE: PermissionType[] = [
+    "directory:view",
     "employee:view:self",
     "attendance:view:self",
     "attendance:punch",
@@ -101,26 +103,36 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionType[]> = {
         "report:view:team",
     ],
 
+    // HOD / Manager: their direct reports (team) plus every department they head (department).
     MANAGER: [
         "employee:view:team",
-        "attendance:view:team",
-        "leave:view:team",
-        "timesheet:view:team",
-        "leave:approve:team",
-        "timesheet:approve:team",
-        "report:view:team",
-    ],
-
-    HOD: [
         "employee:view:department",
+        "attendance:view:team",
         "attendance:view:department",
+        "leave:view:team",
         "leave:view:department",
+        "timesheet:view:team",
         "timesheet:view:department",
+        "leave:approve:team",
         "leave:approve:department",
+        "timesheet:approve:team",
         "timesheet:approve:department",
+        "report:view:team",
         "report:view:department",
     ],
 
+    // Sees the whole company; approves for direct reports (the managers) and any department they head.
+    CTO: [
+        "employee:view:all",
+        "attendance:view:all",
+        "leave:view:all",
+        "timesheet:view:all",
+        "leave:approve:team",
+        "leave:approve:department",
+        "timesheet:approve:team",
+        "timesheet:approve:department",
+        "report:view:all",
+    ],
     HR: [
         "employee:view:all",
         "employee:manage",

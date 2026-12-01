@@ -51,16 +51,16 @@ describe("canAccessEmployee: view", () => {
         expect(canAccessEmployee(me, target({ teamLeadId: "x" }), "timesheet", "view")).toBe(false);
     });
 
-    it("limits an HOD to their own departments", () => {
-        const me = subject({ roles: ["HOD"], headedDepartmentIds: ["dept-eng"] });
+    it("limits a HOD / Manager to the departments they head", () => {
+        const me = subject({ roles: ["MANAGER"], headedDepartmentIds: ["dept-eng"] });
         expect(canAccessEmployee(me, target({ departmentId: "dept-eng" }), "leave", "view")).toBe(true);
         expect(canAccessEmployee(me, target({ departmentId: "dept-sales" }), "leave", "view")).toBe(false);
         expect(canAccessEmployee(me, target({ departmentId: null }), "leave", "view")).toBe(false);
     });
 
-    it("extends an HOD to explicitly authorised departments", () => {
+    it("extends a HOD / Manager to explicitly authorised departments", () => {
         const me = subject({
-            roles: ["HOD"],
+            roles: ["MANAGER"],
             headedDepartmentIds: ["dept-eng"],
             authorisedDepartmentIds: ["dept-sales"],
         });
@@ -90,7 +90,7 @@ describe("canAccessEmployee: approve", () => {
     });
 
     it("never lets anyone approve their own request, whatever their role", () => {
-        for (const role of ["MANAGER", "HOD", "HR", "SUPER_ADMIN", "TEAM_LEAD"] as UserRole[]) {
+        for (const role of ["MANAGER", "CTO", "HR", "SUPER_ADMIN", "TEAM_LEAD"] as UserRole[]) {
             const me = subject({ roles: [role], headedDepartmentIds: ["dept-eng"] });
             const own = target({ employeeId: "emp-me", managerId: "emp-me", teamLeadId: "emp-me" });
             expect(canAccessEmployee(me, own, "leave", "approve")).toBe(false);
@@ -127,7 +127,7 @@ describe("resolveEmployeeScope", () => {
         expect(resolveEmployeeScope(subject({ roles: ["MANAGER"] }), "attendance", "view").managedBy).toBe("emp-me");
         expect(
             resolveEmployeeScope(
-                subject({ roles: ["HOD"], headedDepartmentIds: ["a"], authorisedDepartmentIds: ["b", "a"] }),
+                subject({ roles: ["MANAGER"], headedDepartmentIds: ["a"], authorisedDepartmentIds: ["b", "a"] }),
                 "leave",
                 "view",
             ).departmentIds.sort(),
@@ -152,5 +152,23 @@ describe("resolveEmployeeScope", () => {
             ledBy: null,
             departmentIds: [],
         });
+    });
+});
+
+describe("CTO scope", () => {
+    it("views every employee but approves only for direct reports", () => {
+        const cto = subject({ roles: ["CTO"] });
+        expect(canAccessEmployee(cto, target({ managerId: "someone-else" }), "attendance", "view")).toBe(true);
+        expect(canAccessEmployee(cto, target({ managerId: "emp-me" }), "leave", "approve")).toBe(true);
+        expect(canAccessEmployee(cto, target({ managerId: "someone-else" }), "leave", "approve")).toBe(false);
+    });
+});
+
+describe("CTO scope", () => {
+    it("views every employee but approves only for direct reports", () => {
+        const cto = subject({ roles: ["CTO"] });
+        expect(canAccessEmployee(cto, target({ managerId: "someone-else" }), "attendance", "view")).toBe(true);
+        expect(canAccessEmployee(cto, target({ managerId: "emp-me" }), "leave", "approve")).toBe(true);
+        expect(canAccessEmployee(cto, target({ managerId: "someone-else" }), "leave", "approve")).toBe(false);
     });
 });

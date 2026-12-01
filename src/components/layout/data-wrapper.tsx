@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertTriangleIcon, InboxIcon } from "lucide-react";
+import { AlertTriangleIcon, InboxIcon, ShieldAlertIcon } from "lucide-react";
 import { Loader } from "@/components/layout/loader";
 import { Button } from "@/components/ui/button";
+import { ActionError } from "@/lib/actions/action-result";
 
 type DataWrapperProps = {
     isLoading: boolean;
@@ -30,6 +31,19 @@ export function DataWrapper({
 
     if (isError) {
         const message = error instanceof Error ? error.message : "Something went wrong while loading this data.";
+        // Retrying cannot fix a permission or missing-record error, so say so plainly instead.
+        const code = error instanceof ActionError ? error.code : null;
+        if (code === "FORBIDDEN" || code === "NOT_FOUND") {
+            return (
+                <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+                    <ShieldAlertIcon className="size-8 text-muted-foreground" aria-hidden />
+                    <div>
+                        <p className="font-medium">{code === "FORBIDDEN" ? "Access denied" : "Not found"}</p>
+                        <p className="text-sm text-muted-foreground">{message}</p>
+                    </div>
+                </div>
+            );
+        }
         return (
             <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
                 <AlertTriangleIcon className="size-8 text-destructive" aria-hidden />

@@ -1,5 +1,5 @@
 /** Single source of truth for roles. Imported by the Drizzle schema, access control and the UI. */
-export const USER_ROLES = ["SUPER_ADMIN", "HR", "PAYROLL_ADMIN", "HOD", "MANAGER", "TEAM_LEAD", "EMPLOYEE"] as const;
+export const USER_ROLES = ["SUPER_ADMIN", "HR", "PAYROLL_ADMIN", "CTO", "MANAGER", "TEAM_LEAD", "EMPLOYEE"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 
@@ -7,8 +7,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
     SUPER_ADMIN: "Super admin",
     HR: "HR",
     PAYROLL_ADMIN: "Payroll admin",
-    HOD: "Head of department",
-    MANAGER: "Manager",
+    CTO: "CTO",
+    MANAGER: "HOD / Manager",
     TEAM_LEAD: "Team lead",
     EMPLOYEE: "Employee",
 };
@@ -17,8 +17,8 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
     SUPER_ADMIN: "System configuration and access management",
     HR: "Employee records, onboarding, leave and attendance administration",
     PAYROLL_ADMIN: "Payroll processing and salary slip publishing",
-    HOD: "Department-level oversight, reports and approvals",
-    MANAGER: "Assigned team management and approvals",
+    CTO: "Company-wide visibility and approvals for direct reports",
+    MANAGER: "Team and department oversight, reports and approvals",
     TEAM_LEAD: "Delegated team workflows and limited approvals",
     EMPLOYEE: "Personal self-service",
 };

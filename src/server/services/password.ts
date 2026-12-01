@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 
 // Cost 12 is the production baseline; tests use the minimum so the suite stays fast.
@@ -20,4 +21,9 @@ let dummyHash: Promise<string> | undefined;
 export function getDummyHash(): Promise<string> {
     dummyHash ??= hashPassword(crypto.randomUUID());
     return dummyHash;
+}
+
+/** One-time password for new accounts. 96 random bits, plus a suffix that satisfies the strength policy. */
+export function generateTemporaryPassword(): string {
+    return `${randomBytes(12).toString("base64url")}aA1`;
 }

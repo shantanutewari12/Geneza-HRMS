@@ -14,7 +14,11 @@ import {
 
 export type Crumb = { label: string; href: string };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function titleCase(segment: string): string {
+    // Record ids are meaningless in a breadcrumb.
+    if (UUID.test(segment)) return "Details";
     return decodeURIComponent(segment)
         .replaceAll("-", " ")
         .replace(/^\w/, (char) => char.toUpperCase());

@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { buildBreadcrumbs } from "@/components/layout/app-breadcrumbs";
-import { filterNavSections, isNavItemActive, type NavSection } from "@/components/layout/nav-config";
+import { filterNavSections, isNavItemActive, navSections, type NavSection } from "@/components/layout/nav-config";
 import { getPermissionsForRoles } from "@/server/access-control/permissions";
 
 describe("buildBreadcrumbs", () => {
+    it("labels record ids as Details instead of showing the raw uuid", () => {
+        expect(buildBreadcrumbs("/employees/8669ddba-b248-4d57-9f1a-0c5b6b1d2e3f")).toEqual([
+            { label: "Dashboard", href: "/" },
+            { label: "Employees", href: "/employees" },
+            { label: "Details", href: "/employees/8669ddba-b248-4d57-9f1a-0c5b6b1d2e3f" },
+        ]);
+    });
+
     it("always starts at the dashboard", () => {
         expect(buildBreadcrumbs("/")).toEqual([{ label: "Dashboard", href: "/" }]);
     });
@@ -57,5 +65,29 @@ describe("filterNavSections (role-aware navigation)", () => {
     it("shows admin items to a super admin, honouring any-of permissions", () => {
         const result = filterNavSections(sections, [...getPermissionsForRoles(["SUPER_ADMIN"])]);
         expect(titles(result)).toEqual(["Dashboard", "Users", "Audit"]);
+    });
+});
+
+describe("navigation per company role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("gives every role the people directory, org chart and own profile", () => {
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
+            expect(visible(role)).toEqual(
+                expect.arrayContaining(["Dashboard", "Employees", "Org chart", "My profile"]),
+            );
+        }
+    });
+
+    it("shows administration only to those who can use it", () => {
+        expect(visible("EMPLOYEE")).not.toContain("Departments");
+        expect(visible("MANAGER")).not.toContain("Departments");
+        expect(visible("CTO")).not.toContain("Users & roles");
+        expect(visible("HR")).toContain("Departments");
+        expect(visible("HR")).not.toContain("Users & roles");
+        expect(visible("SUPER_ADMIN")).toEqual(expect.arrayContaining(["Departments", "Users & roles", "Audit logs"]));
     });
 });
