@@ -5,19 +5,28 @@
  *
  * Run: pnpm db:seed            (adds whatever is missing; safe to repeat)
  *      pnpm db:seed -- --reset (first removes every @geneza.test account and the org data, then re-creates it)
+ *      pnpm db:seed -- --reset-attendance (re-creates only the sample punches and correction requests)
  */
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { departmentsTable, designationsTable, employeesTable } from "@/drizzle/schemas";
 import type { UserRole } from "@/features/auth/constants";
+import { addDays, istDateKey, istInstant, istWeekday } from "@/features/attendance/utils/ist";
 import { createEmployeeSchema } from "@/features/employees/schemas";
 import { updateDepartmentSchema } from "@/features/organization/schemas";
 import { db } from "@/server/database/client";
+import {
+    findHolidayByDate,
+    insertCorrection,
+    insertPunch,
+    listPunchesForEmployees,
+} from "@/server/database/data-store/attendance";
 import { findEmployeeByWorkEmail, updateEmployeeRow } from "@/server/database/data-store/employees";
 import { listOnboardingTasks } from "@/server/database/data-store/onboarding";
 import { listDepartments, listDesignations } from "@/server/database/data-store/organization";
 import { findUserByEmail } from "@/server/database/data-store/users";
 import { completeOnboardingTask, createEmployee } from "@/server/services/employee-admin";
+import { createHoliday } from "@/server/services/attendance";
 import { createDepartment, createDesignation, updateDepartment } from "@/server/services/organization-admin";
 import { createUserAccount } from "@/server/services/user-admin";
 
@@ -233,6 +242,97 @@ for (const person of PEOPLE) {
     });
 }
 
+// Fixed-date public holidays, so the calendar and the attendance rules have something to show.
+const HOLIDAYS = [
+    { month: "01-26", name: "Republic Day" },
+    { month: "05-01", name: "May Day" },
+    { month: "08-15", name: "Independence Day" },
+    { month: "10-02", name: "Gandhi Jayanti" },
+    { month: "12-25", name: "Christmas" },
+];
+const thisYear = Number(istDateKey(new Date()).slice(0, 4));
+for (const year of [thisYear, thisYear + 1]) {
+    for (const holiday of HOLIDAYS) {
+        const date = `${year}-${holiday.month}`;
+        if (!(await findHolidayByDate(date)))
+            await createHoliday({ actorUserId: null, input: { date, name: holiday.name } });
+    }
+}
+
+// Two months of believable attendance for anyone who has none yet, with the usual mix of late days, half days,
+// absences and one forgotten clock out, so the calendar, the team views and corrections have data to show.
+// `--reset-attendance` wipes the punches and correction requests of the development accounts and seeds them afresh.
+const todayKey = istDateKey(new Date());
+if (process.argv.includes("--reset-attendance")) {
+    await db.execute(sql`
+        delete from attendance_punches
+        where employee_id in (select id from employees where work_email like '%@geneza.test')
+    `);
+    await db.execute(sql`
+        delete from attendance_corrections
+        where employee_id in (select id from employees where work_email like '%@geneza.test')
+    `);
+    console.warn("Removed existing development attendance data.");
+}
+const dayHash = (value: string) => [...value].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+let seededDays = 0;
+for (const person of PEOPLE) {
+    const employeeId = employeeIds.get(person.key);
+    if (!employeeId) continue;
+    const from = addDays(todayKey, -60);
+    if ((await listPunchesForEmployees([employeeId], from, todayKey)).length > 0) continue;
+
+    let missingOutDay: string | null = null;
+    for (let date = from; date < todayKey; date = addDays(date, 1)) {
+        const weekday = istWeekday(date);
+        if (weekday === 0 || weekday === 6 || (await findHolidayByDate(date)) || date < person.joined) continue;
+
+        const roll = dayHash(`${person.key}:${date}`) % 12;
+        const minute = dayHash(`${date}:${person.key}`) % 25;
+        const pad = (value: number) => String(value).padStart(2, "0");
+        let clockIn = `09:${pad(10 + (minute % 15))}`;
+        let clockOut: string | null = `18:${pad(30 + (minute % 25))}`;
+        if (roll === 0) continue; // absent
+        if (roll === 1) clockOut = "13:30"; // half day
+        if (roll === 2 || roll === 3) clockIn = `10:${pad(5 + minute)}`; // late
+        // Keep the forgotten clock out recent enough to still be inside the 30 day correction window.
+        if (roll === 4 && missingOutDay === null && date >= addDays(todayKey, -20)) {
+            clockOut = null; // forgot to clock out
+            missingOutDay = date;
+        }
+
+        const base = { employeeId, workDate: date, source: "WEB" as const };
+        await insertPunch({
+            ...base,
+            kind: "IN",
+            punchedAt: istInstant(date, clockIn),
+            idempotencyKey: `seed:${person.key}:${date}:in`,
+        });
+        if (clockOut) {
+            await insertPunch({
+                ...base,
+                kind: "OUT",
+                punchedAt: istInstant(date, clockOut),
+                idempotencyKey: `seed:${person.key}:${date}:out`,
+            });
+        }
+        seededDays += 1;
+    }
+
+    // Leave one open correction request for the demo, so HR has something in the queue.
+    const user = await findUserByEmail(person.email);
+    if (missingOutDay && person.key === "shantanu" && user) {
+        await insertCorrection({
+            employeeId,
+            workDate: missingOutDay,
+            clockIn: istInstant(missingOutDay, "09:20"),
+            clockOut: istInstant(missingOutDay, "18:35"),
+            reason: "Forgot to clock out before leaving.",
+            requestedByUserId: user.id,
+        });
+    }
+}
+if (seededDays > 0) console.warn(`Seeded ${seededDays} days of sample attendance.`);
 console.warn("\nDevelopment accounts (sign in with the email):");
 for (const person of PEOPLE) console.warn(`  ${person.role.padEnd(14)} ${person.email}`);
 console.warn(`\nSeed complete: ${created} people created, ${PEOPLE.length - created} already existed.`);

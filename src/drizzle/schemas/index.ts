@@ -6,3 +6,4 @@ export * from "./departments";
 export * from "./designations";
 export * from "./employees";
 export * from "./onboarding-tasks";
+export * from "./attendance";

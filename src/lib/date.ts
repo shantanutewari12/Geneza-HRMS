@@ -21,3 +21,14 @@ export function formatDate(value: Date | string | null | undefined): string {
     const date = toDate(value);
     return date ? format(date, "dd MMM yyyy", inIst) : "—";
 }
+
+/** Time of day in IST, e.g. "09:30". */
+export function formatTime(value: Date | string | null | undefined): string {
+    const date = toDate(value);
+    return date ? format(date, "HH:mm", inIst) : "—";
+}
+
+/** A calendar-day key ("YYYY-MM-DD") as text. Anchored at noon IST so the day can never shift. */
+export function formatDateKey(dateKey: string, pattern = "EEE, dd MMM yyyy"): string {
+    return format(new Date(`${dateKey}T12:00:00+05:30`), pattern, inIst);
+}

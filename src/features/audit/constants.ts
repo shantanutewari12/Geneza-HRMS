@@ -14,6 +14,13 @@ export const AUDIT_ACTIONS = [
     "DEPARTMENT_UPDATED",
     "DESIGNATION_CREATED",
     "DESIGNATION_UPDATED",
+    "ATTENDANCE_CORRECTION_REQUESTED",
+    "ATTENDANCE_CORRECTION_CANCELLED",
+    "ATTENDANCE_CORRECTION_REJECTED",
+    "ATTENDANCE_CORRECTED",
+    "ATTENDANCE_PUNCH_REVIEWED",
+    "HOLIDAY_CREATED",
+    "HOLIDAY_DELETED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -33,4 +40,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
     DEPARTMENT_UPDATED: "Department updated",
     DESIGNATION_CREATED: "Designation created",
     DESIGNATION_UPDATED: "Designation updated",
+    ATTENDANCE_CORRECTION_REQUESTED: "Attendance correction requested",
+    ATTENDANCE_CORRECTION_CANCELLED: "Attendance correction cancelled",
+    ATTENDANCE_CORRECTION_REJECTED: "Attendance correction rejected",
+    ATTENDANCE_CORRECTED: "Attendance corrected",
+    ATTENDANCE_PUNCH_REVIEWED: "Flagged punch reviewed",
+    HOLIDAY_CREATED: "Holiday added",
+    HOLIDAY_DELETED: "Holiday removed",
 };

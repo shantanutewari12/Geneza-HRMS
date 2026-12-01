@@ -6,3 +6,6 @@ src/drizzle/migrations
 public/sw.js
 storage
 .next-*
+
+# Next.js rewrites this file itself (2-space JSON) on every dev/build run
+tsconfig.json

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -27,7 +27,7 @@ export function TextField<T extends FieldValues>({
     autoComplete,
     multiline,
 }: BaseProps<T> & {
-    type?: "text" | "email" | "tel" | "date";
+    type?: "text" | "email" | "tel" | "date" | "time";
     placeholder?: string;
     autoComplete?: string;
     multiline?: boolean;

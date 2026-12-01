@@ -16,6 +16,7 @@ docker compose up -d db         # optional: local Postgres + pgvector (needs POS
 pnpm db:migrate
 pnpm db:seed                       # dev only: org data + 7 people (Shantanu, Joshua, Paul, Geoff, Anand, Saurabh, Sachin)
 pnpm db:seed -- --reset            # dev only: rebuild org data and @geneza.test accounts (audit-logged accounts are kept)
+pnpm db:seed -- --reset-attendance # dev only: re-create the sample punches and correction requests
 pnpm dev
 ```
 
@@ -69,6 +70,19 @@ double quotes and 120 columns.
 - Audit: `audit_logs` is append-only (database trigger), sensitive keys are redacted, and entries are written inside the
   business transaction.
 
+## Attendance
+
+- Policy constants live in `src/features/attendance/constants.ts` (shift 09:30-18:30 IST, 15 min grace, 8 h full day,
+  4 h half day, Saturday and Sunday off, 30 day correction window). Dates use a fixed IST (UTC+05:30) offset.
+- Punches are append-only. The server clock decides the time; the device clock is kept for audit and flags a punch for
+  HR review when it disagrees by more than 5 minutes. Corrections void the day's punches and insert approved ones.
+  Logging in never records attendance. A punch can be repeated safely thanks to a per-tap idempotency key.
+- Offline: a punch made while offline is stored in IndexedDB and sent when the connection returns (the page must
+  already be open; authenticated pages are never cached). A saved punch the server refuses is shown until dismissed.
+- A day is final only after the shift ends: today stays "Pending" while someone can still clock back in.
+- Routes: `/attendance` (my calendar), `/attendance/team` (daily roster and monthly report, scoped by role),
+  `/attendance/employee/[id]` (read-only view), `/attendance/manage` (HR: corrections, flagged punches, holidays).
+
 ## Testing
 
 Automated tests run against PGlite (in-process Postgres) using the real migrations, so no database server is needed:
@@ -89,5 +103,5 @@ messages never echo secret values. See `.env.example`.
 
 ## Project status
 
-Phases 1 (foundation) and 2 (authentication, RBAC, audit) are complete. See the phase list in the original brief for the build order; each module adds its
+Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding) and 4 (attendance) are complete. See the phase list in the original brief for the build order; each module adds its
 own schema, permissions, tests and navigation entry together.

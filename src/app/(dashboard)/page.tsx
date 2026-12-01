@@ -1,5 +1,6 @@
 import { DatabaseIcon, ServerIcon } from "lucide-react";
 import { DataCard } from "@/components/layout/data-card";
+import { PunchCard } from "@/features/attendance/components/punch-card";
 import { requireActor } from "@/server/access-control/guards";
 import { getDatabaseHealth } from "@/server/database/health-probe";
 
@@ -19,6 +20,11 @@ export default async function DashboardPage() {
                     Modules appear in the navigation as they are built. Your dashboard will show your own widgets here.
                 </p>
             </div>
+            {actor.employeeId ? (
+                <div className="max-w-md">
+                    <PunchCard />
+                </div>
+            ) : null}
             {database ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <DataCard

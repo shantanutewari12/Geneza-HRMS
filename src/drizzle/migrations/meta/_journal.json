@@ -29,6 +29,13 @@
       "when": 1796093540005,
       "tag": "0003_cooing_wendell_rand",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796101979560,
+      "tag": "0004_attendance",
+      "breakpoints": true
     }
   ]
 }

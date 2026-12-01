@@ -1,5 +1,8 @@
 import {
     Building2Icon,
+    CalendarCheckIcon,
+    ClipboardCheckIcon,
+    FingerprintIcon,
     HistoryIcon,
     LayoutDashboardIcon,
     NetworkIcon,
@@ -14,6 +17,8 @@ export type NavItem = {
     title: string;
     href: string;
     icon: LucideIcon;
+    /** Extra path prefixes that should light up this item, e.g. a detail page that belongs to a list page. */
+    activeFor?: readonly string[];
     /** Any-of. Omit to show the item to every signed-in user. This only hides links; the server enforces access. */
     permission?: PermissionType | readonly PermissionType[];
 };
@@ -31,6 +36,25 @@ export const navSections: NavSection[] = [
             { title: "Employees", href: "/employees", icon: UsersRoundIcon, permission: "directory:view" },
             { title: "Org chart", href: "/org-chart", icon: NetworkIcon, permission: "directory:view" },
             { title: "My profile", href: "/profile", icon: UserRoundIcon, permission: "employee:view:self" },
+        ],
+    },
+    {
+        label: "Attendance",
+        items: [
+            { title: "My attendance", href: "/attendance", icon: FingerprintIcon, permission: "attendance:punch" },
+            {
+                title: "Team attendance",
+                href: "/attendance/team",
+                activeFor: ["/attendance/employee"],
+                icon: CalendarCheckIcon,
+                permission: ["attendance:view:team", "attendance:view:department", "attendance:view:all"],
+            },
+            {
+                title: "Attendance admin",
+                href: "/attendance/manage",
+                icon: ClipboardCheckIcon,
+                permission: ["attendance:correct", "calendar:manage"],
+            },
         ],
     },
     {
@@ -62,4 +86,20 @@ export function filterNavSections(sections: NavSection[], granted: readonly Perm
 
 export function isNavItemActive(pathname: string, href: string): boolean {
     return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The one menu item to highlight: the longest matching path, so a parent and its child never both light up. */
+export function findActiveNavHref(
+    pathname: string,
+    items: readonly { href: string; activeFor?: readonly string[] }[],
+): string | null {
+    let best: { href: string; length: number } | null = null;
+    for (const item of items) {
+        for (const path of [item.href, ...(item.activeFor ?? [])]) {
+            if (isNavItemActive(pathname, path) && (best === null || path.length > best.length)) {
+                best = { href: item.href, length: path.length };
+            }
+        }
+    }
+    return best?.href ?? null;
 }

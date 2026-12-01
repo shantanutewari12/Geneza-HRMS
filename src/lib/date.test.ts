@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_TIME_ZONE, formatDate, formatDateTime } from "@/lib/date";
+import { APP_TIME_ZONE, formatDate, formatDateKey, formatDateTime, formatTime } from "@/lib/date";
 
 describe("IST date formatting", () => {
     it("uses India Standard Time regardless of the machine's timezone", () => {
@@ -14,5 +14,18 @@ describe("IST date formatting", () => {
         expect(formatDateTime("2026-03-01T04:30:00Z")).toBe("01 Mar 2026, 10:00");
         expect(formatDateTime(null)).toBe("—");
         expect(formatDate(undefined)).toBe("—");
+    });
+});
+
+describe("clock and calendar-day formatting", () => {
+    it("shows the time of day in IST", () => {
+        expect(formatTime(new Date("2026-12-01T04:00:00Z"))).toBe("09:30");
+        expect(formatTime("2026-12-01T18:30:00Z")).toBe("00:00");
+        expect(formatTime(null)).toBe("—");
+    });
+
+    it("formats a calendar-day key without any timezone drift", () => {
+        expect(formatDateKey("2026-12-01")).toBe("Tue, 01 Dec 2026");
+        expect(formatDateKey("2026-12-31", "dd MMM")).toBe("31 Dec");
     });
 });

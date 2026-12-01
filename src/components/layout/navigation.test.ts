@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildBreadcrumbs } from "@/components/layout/app-breadcrumbs";
-import { filterNavSections, isNavItemActive, navSections, type NavSection } from "@/components/layout/nav-config";
+import {
+    filterNavSections,
+    findActiveNavHref,
+    isNavItemActive,
+    navSections,
+    type NavSection,
+} from "@/components/layout/nav-config";
 import { getPermissionsForRoles } from "@/server/access-control/permissions";
 
 describe("buildBreadcrumbs", () => {
@@ -34,6 +40,26 @@ describe("isNavItemActive", () => {
     it("matches nested routes but not look-alike prefixes", () => {
         expect(isNavItemActive("/employees/42", "/employees")).toBe(true);
         expect(isNavItemActive("/employees-archive", "/employees")).toBe(false);
+    });
+});
+
+describe("findActiveNavHref", () => {
+    const hrefs = [
+        { href: "/" },
+        { href: "/attendance" },
+        { href: "/attendance/team", activeFor: ["/attendance/employee"] },
+        { href: "/attendance/manage" },
+    ];
+
+    it("highlights only the most specific menu item for a nested route", () => {
+        expect(findActiveNavHref("/attendance", hrefs)).toBe("/attendance");
+        expect(findActiveNavHref("/attendance/team", hrefs)).toBe("/attendance/team");
+        expect(findActiveNavHref("/attendance/employee/42", hrefs)).toBe("/attendance/team");
+        expect(findActiveNavHref("/", hrefs)).toBe("/");
+    });
+
+    it("returns null when nothing matches", () => {
+        expect(findActiveNavHref("/somewhere-else", [{ href: "/attendance" }])).toBeNull();
     });
 });
 
@@ -89,5 +115,31 @@ describe("navigation per company role", () => {
         expect(visible("HR")).toContain("Departments");
         expect(visible("HR")).not.toContain("Users & roles");
         expect(visible("SUPER_ADMIN")).toEqual(expect.arrayContaining(["Departments", "Users & roles", "Audit logs"]));
+    });
+});
+
+describe("attendance navigation per role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("lets every employee punch, but only leaders see team attendance", () => {
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
+            expect(visible(role)).toContain("My attendance");
+        }
+        expect(visible("EMPLOYEE")).not.toContain("Team attendance");
+        expect(visible("PAYROLL_ADMIN")).not.toContain("Team attendance");
+        for (const role of ["TEAM_LEAD", "MANAGER", "CTO", "HR"] as const) {
+            expect(visible(role)).toContain("Team attendance");
+        }
+    });
+
+    it("shows attendance admin to HR (corrections, holidays) and super admin (holidays) only", () => {
+        expect(visible("HR")).toContain("Attendance admin");
+        expect(visible("SUPER_ADMIN")).toContain("Attendance admin");
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN"] as const) {
+            expect(visible(role)).not.toContain("Attendance admin");
+        }
     });
 });

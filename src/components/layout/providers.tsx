@@ -10,7 +10,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const queryClient = getQueryClient();
 
     return (
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <ThemeProvider
+            attribute="class"
+            defaultTheme="light"
+            enableSystem={false}
+            themes={["light", "dark"]}
+            disableTransitionOnChange
+        >
             <QueryClientProvider client={queryClient}>
                 <TooltipProvider>
                     {children}

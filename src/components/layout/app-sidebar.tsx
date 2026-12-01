@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { filterNavSections, isNavItemActive, navSections } from "@/components/layout/nav-config";
+import { filterNavSections, findActiveNavHref, navSections } from "@/components/layout/nav-config";
 import { NavUser, type NavUserData } from "@/components/layout/nav-user";
 import {
     Sidebar,
@@ -32,6 +32,10 @@ export function AppSidebar({ permissions, user, ...props }: AppSidebarProps) {
     const pathname = usePathname();
     const { isMobile, setOpenMobile } = useSidebar();
     const sections = useMemo(() => filterNavSections(navSections, permissions), [permissions]);
+    const activeHref = findActiveNavHref(
+        pathname,
+        sections.flatMap((section) => section.items),
+    );
 
     return (
         <Sidebar variant="floating" collapsible="icon" {...props}>
@@ -60,7 +64,7 @@ export function AppSidebar({ permissions, user, ...props }: AppSidebarProps) {
                                     <SidebarMenuItem key={item.href}>
                                         <SidebarMenuButton
                                             tooltip={item.title}
-                                            isActive={isNavItemActive(pathname, item.href)}
+                                            isActive={item.href === activeHref}
                                             render={
                                                 <Link
                                                     href={item.href}
