@@ -86,10 +86,10 @@ export function useGetMonthlyReport(query: MonthlyReportQueryInput, enabled = tr
     });
 }
 
-export function useGetMyCorrections(page: number) {
+export function useGetMyCorrections(page: number, status?: CorrectionStatus) {
     return useQuery({
-        queryKey: keys.withFilter({ view: "my-corrections", page }),
-        queryFn: async () => unwrapAction(await getMyCorrectionsAction({ page, pageSize: 5 })),
+        queryKey: keys.withFilter({ view: "my-corrections", page, status }),
+        queryFn: async () => unwrapAction(await getMyCorrectionsAction({ page, pageSize: 5, status })),
         placeholderData: keepPreviousData,
     });
 }

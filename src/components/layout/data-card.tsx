@@ -10,10 +10,20 @@ type DataCardProps = {
     description?: string;
     isLoading?: boolean;
     className?: string;
+    /** Overrides the default primary colour of the icon tile. */
+    iconClassName?: string;
 };
 
 /** KPI tile used at the top of dashboards. */
-export function DataCard({ title, value, icon: Icon, description, isLoading, className }: DataCardProps) {
+export function DataCard({
+    title,
+    value,
+    icon: Icon,
+    description,
+    isLoading,
+    className,
+    iconClassName,
+}: DataCardProps) {
     return (
         <Card size="sm" className={cn("gap-0", className)}>
             <CardContent className="flex items-start justify-between gap-3">
@@ -27,7 +37,12 @@ export function DataCard({ title, value, icon: Icon, description, isLoading, cla
                     {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
                 </div>
                 {Icon ? (
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div
+                        className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary",
+                            iconClassName,
+                        )}
+                    >
                         <Icon className="size-4" aria-hidden />
                     </div>
                 ) : null}
