@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { PunchKind } from "@/features/attendance/constants";
+import { useLocationAccess } from "@/features/attendance/hooks/use-location-access";
 import { createIndexedDbPunchStore } from "@/features/attendance/utils/punch-queue-idb";
 import {
     enqueuePunch,
@@ -24,6 +25,7 @@ async function sendQueuedPunch(punch: QueuedPunch): Promise<SendResult> {
         idempotencyKey: punch.idempotencyKey,
         deviceTime: punch.deviceTime,
         source: "OFFLINE_SYNC",
+        location: punch.location,
     });
     if (result.ok) return { ok: true };
     return { ok: false, retryable: RETRYABLE_CODES.has(result.error.code), message: result.error.message };
@@ -40,6 +42,10 @@ export function usePunch() {
     const online = useOnlineStatus();
     const [queued, setQueued] = useState<QueuedPunch[]>([]);
     const [pending, setPending] = useState(false);
+    /** "locating" while waiting for the device position, "saving" while the punch is sent. */
+    const [stage, setStage] = useState<"idle" | "locating" | "saving">("idle");
+    const locationAccess = useLocationAccess();
+    const { locateForPunch } = locationAccess;
     /** Saved punches the server refused. Shown until dismissed so a dropped punch is never lost silently. */
     const [rejected, setRejected] = useState<{ kind: PunchKind; deviceTime: string; message: string }[]>([]);
     const busy = useRef(false);
@@ -97,11 +103,16 @@ export function usePunch() {
             if (busy.current) return;
             busy.current = true;
             setPending(true);
+            setStage("locating");
+            // A failed or refused lookup never blocks the punch: it is recorded and flagged for HR instead.
+            const location = await locateForPunch();
+            setStage("saving");
             // One key per tap: a retry or a double submit can never record the punch twice.
             const punch: QueuedPunch = {
                 idempotencyKey: crypto.randomUUID(),
                 kind,
                 deviceTime: new Date().toISOString(),
+                location,
             };
 
             const saveOffline = async () => {
@@ -133,13 +144,14 @@ export function usePunch() {
             } finally {
                 busy.current = false;
                 setPending(false);
+                setStage("idle");
                 await refreshQueue();
             }
         },
-        [refreshAttendance, refreshQueue],
+        [locateForPunch, refreshAttendance, refreshQueue],
     );
 
     const dismissRejected = useCallback(() => setRejected([]), []);
 
-    return { queued, pending, online, submit, flush, rejected, dismissRejected };
+    return { queued, pending, stage, online, submit, flush, rejected, dismissRejected, location: locationAccess };
 }

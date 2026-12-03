@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CorrectionRequestDialog } from "@/features/attendance/components/correction-request-dialog";
 import { DAY_TONE, DayStatusBadge } from "@/features/attendance/components/day-status";
-import { PUNCH_KIND_LABELS } from "@/features/attendance/constants";
+import { PunchLocation } from "@/features/attendance/components/punch-location";
+import { DAY_STATUS_LABELS, PUNCH_KIND_LABELS } from "@/features/attendance/constants";
 import { useGetMonth } from "@/features/attendance/hooks/use-attendance";
 import { formatMinutes } from "@/features/attendance/utils/attendance-rules";
 import { istWeekday, shiftMonth } from "@/features/attendance/utils/ist";
@@ -163,23 +164,22 @@ export function AttendanceCalendar({ initialMonth, today, employeeId }: Attendan
                                 })}
                             </div>
                             <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                {(["PRESENT", "HALF_DAY", "ABSENT", "INCOMPLETE", "HOLIDAY", "WEEKEND"] as const).map(
-                                    (status) => (
-                                        <li key={status} className="flex items-center gap-1.5">
-                                            <span
-                                                className={cn("size-2 rounded-full", DAY_TONE[status].dot)}
-                                                aria-hidden
-                                            />
-                                            {status === "INCOMPLETE"
-                                                ? "Missing clock out"
-                                                : status === "HALF_DAY"
-                                                  ? "Half day"
-                                                  : status === "WEEKEND"
-                                                    ? "Weekly off"
-                                                    : status.charAt(0) + status.slice(1).toLowerCase()}
-                                        </li>
-                                    ),
-                                )}
+                                {(
+                                    [
+                                        "PRESENT",
+                                        "HALF_DAY",
+                                        "ABSENT",
+                                        "INCOMPLETE",
+                                        "IN_PROGRESS",
+                                        "HOLIDAY",
+                                        "WEEKEND",
+                                    ] as const
+                                ).map((status) => (
+                                    <li key={status} className="flex items-center gap-1.5">
+                                        <span className={cn("size-2 rounded-full", DAY_TONE[status].dot)} aria-hidden />
+                                        {DAY_STATUS_LABELS[status]}
+                                    </li>
+                                ))}
                             </ul>
                         </DataWrapper>
                     </CardContent>
@@ -213,9 +213,13 @@ export function AttendanceCalendar({ initialMonth, today, employeeId }: Attendan
                                 {selectedDay.punches.length > 0 ? (
                                     <ol className="space-y-1.5">
                                         {selectedDay.punches.map((punch) => (
-                                            <li key={punch.id} className="flex items-center justify-between gap-2">
+                                            <li
+                                                key={punch.id}
+                                                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                                            >
                                                 <span>{PUNCH_KIND_LABELS[punch.kind]}</span>
-                                                <span className="flex items-center gap-2">
+                                                <span className="flex flex-wrap items-center justify-end gap-2">
+                                                    <PunchLocation location={punch.location} />
                                                     {punch.source === "CORRECTION" ? (
                                                         <Badge variant="outline">Corrected</Badge>
                                                     ) : null}

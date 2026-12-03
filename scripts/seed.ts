@@ -301,9 +301,21 @@ for (const person of PEOPLE) {
             missingOutDay = date;
         }
 
+        // Everyone punches from the Chennai office; one day in twelve the browser refused to share a location.
+        const shared = {
+            locationStatus: "SHARED" as const,
+            locationCity: "Chennai",
+            locationState: "Tamil Nadu",
+            locationCountry: "India",
+            locationAccuracyM: 12 + (minute % 30),
+        };
+        const noLocation = roll === 5;
         const base = { employeeId, workDate: date, source: "WEB" as const };
         await insertPunch({
             ...base,
+            ...(noLocation
+                ? { locationStatus: "DENIED" as const, needsReview: true, reviewReason: "NO_LOCATION" as const }
+                : shared),
             kind: "IN",
             punchedAt: istInstant(date, clockIn),
             idempotencyKey: `seed:${person.key}:${date}:in`,
@@ -311,6 +323,7 @@ for (const person of PEOPLE) {
         if (clockOut) {
             await insertPunch({
                 ...base,
+                ...shared,
                 kind: "OUT",
                 punchedAt: istInstant(date, clockOut),
                 idempotencyKey: `seed:${person.key}:${date}:out`,

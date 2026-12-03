@@ -15,14 +15,14 @@ export default async function DashboardPage() {
     return (
         <div className="space-y-4">
             <div>
-                <h1 className="text-xl font-semibold tracking-tight">Welcome, {actor.name.split(" ")[0]}</h1>
+                <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
                 <p className="text-sm text-muted-foreground">
                     Modules appear in the navigation as they are built. Your dashboard will show your own widgets here.
                 </p>
             </div>
             {actor.employeeId ? (
-                <div className="max-w-md">
-                    <PunchCard />
+                <div className="w-full max-w-md">
+                    <PunchCard name={actor.name} />
                 </div>
             ) : null}
             {database ? (

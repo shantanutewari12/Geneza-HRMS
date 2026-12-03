@@ -79,6 +79,14 @@ double quotes and 120 columns.
   Logging in never records attendance. A punch can be repeated safely thanks to a per-tap idempotency key.
 - Offline: a punch made while offline is stored in IndexedDB and sent when the connection returns (the page must
   already be open; authenticated pages are never cached). A saved punch the server refuses is shown until dismissed.
+- Location: each clock in / out reads the device position once, at the tap (high accuracy, never cached). The server
+  turns it into a place name (for example "Lucknow, Uttar Pradesh, India") and stores only the city, state, country
+  and accuracy. Coordinates are never stored or shown; they are rounded to about 1 km before the lookup, which goes to
+  the Nominatim-compatible service in `REVERSE_GEOCODE_URL` (default: public OpenStreetMap Nominatim; point it at your
+  own instance for production). Lookups are cached and rate limited. While permission is granted the card follows the
+  position only to show the place name. There is no background tracking. If the browser refuses or cannot find a
+  position the punch is still recorded, then flagged for HR (NO_LOCATION). If the lookup fails the punch is saved
+  without a city.
 - A day is final only after the shift ends: today stays "Pending" while someone can still clock back in.
 - Routes: `/attendance` (my calendar), `/attendance/team` (daily roster and monthly report, scoped by role),
   `/attendance/employee/[id]` (read-only view), `/attendance/manage` (HR: corrections, flagged punches, holidays).

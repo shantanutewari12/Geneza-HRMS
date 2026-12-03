@@ -30,13 +30,21 @@ export const PUNCH_KIND_LABELS: Record<PunchKind, string> = { IN: "Clock in", OU
 export const PUNCH_SOURCES = ["WEB", "OFFLINE_SYNC", "CORRECTION"] as const;
 export type PunchSource = (typeof PUNCH_SOURCES)[number];
 
-export const PUNCH_REVIEW_REASONS = ["CLOCK_SKEW", "FUTURE_DEVICE_TIME", "OFFLINE_DELAY"] as const;
+export const PUNCH_REVIEW_REASONS = ["CLOCK_SKEW", "FUTURE_DEVICE_TIME", "OFFLINE_DELAY", "NO_LOCATION"] as const;
 export type PunchReviewReason = (typeof PUNCH_REVIEW_REASONS)[number];
 export const PUNCH_REVIEW_REASON_LABELS: Record<PunchReviewReason, string> = {
     CLOCK_SKEW: "Device clock differs from the server clock",
     FUTURE_DEVICE_TIME: "Device clock was ahead of the server",
     OFFLINE_DELAY: "Recorded offline and synced later",
+    NO_LOCATION: "Location was not shared",
 };
+
+/**
+ * Where the employee was when they tapped. Captured once per punch, never tracked in the background.
+ * SHARED: coordinates were captured. DENIED: the browser permission is off. UNAVAILABLE: no fix (timeout, no GPS).
+ */
+export const LOCATION_STATUSES = ["SHARED", "DENIED", "UNAVAILABLE"] as const;
+export type LocationStatus = (typeof LOCATION_STATUSES)[number];
 
 export const CORRECTION_STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
@@ -56,6 +64,7 @@ export const DAY_STATUSES = [
     "HOLIDAY",
     "NOT_EMPLOYED",
     "PENDING",
+    "IN_PROGRESS",
 ] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 export const DAY_STATUS_LABELS: Record<DayStatus, string> = {
@@ -67,4 +76,5 @@ export const DAY_STATUS_LABELS: Record<DayStatus, string> = {
     HOLIDAY: "Holiday",
     NOT_EMPLOYED: "Not employed",
     PENDING: "Not marked",
+    IN_PROGRESS: "In progress",
 };

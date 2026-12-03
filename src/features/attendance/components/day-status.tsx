@@ -1,4 +1,4 @@
-﻿import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { DAY_STATUS_LABELS, type DayStatus } from "@/features/attendance/constants";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +31,11 @@ export const DAY_TONE: Record<DayStatus, { badge: string; cell: string; dot: str
         dot: "bg-sky-500",
     },
     NOT_EMPLOYED: { badge: "bg-secondary text-muted-foreground", cell: "opacity-50", dot: "bg-transparent" },
+    IN_PROGRESS: {
+        badge: "bg-violet-500/10 text-violet-700 dark:bg-violet-500/20 dark:text-violet-400",
+        cell: "border-violet-500/30 bg-violet-500/5",
+        dot: "bg-violet-500",
+    },
     PENDING: { badge: "bg-secondary text-secondary-foreground", cell: "", dot: "bg-muted-foreground/30" },
 };
 

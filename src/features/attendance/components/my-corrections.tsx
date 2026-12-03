@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { FilePenLineIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -7,7 +7,6 @@ import { DataWrapper } from "@/components/layout/data-wrapper";
 import { StatusBadge } from "@/components/layout/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CorrectionRequestDialog } from "@/features/attendance/components/correction-request-dialog";
 import { useCancelCorrection, useGetMyCorrections } from "@/features/attendance/hooks/use-attendance";
 import { formatDateKey, formatTime } from "@/lib/date";
@@ -43,59 +42,44 @@ export function MyCorrections() {
                     emptyDescription="Requests you send to HR show up here."
                     onRetry={() => void query.refetch()}
                 >
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Day</TableHead>
-                                <TableHead>Requested</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="w-10" />
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {data?.items.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell>
-                                        <p className="font-medium">{formatDateKey(item.workDate, "EEE, dd MMM")}</p>
-                                        <p
-                                            className="max-w-56 truncate text-xs text-muted-foreground"
-                                            title={item.reason}
-                                        >
-                                            {item.reason}
+                    <ul className="divide-y">
+                        {data?.items.map((item) => (
+                            <li
+                                key={item.id}
+                                className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            >
+                                <div className="min-w-0 space-y-0.5">
+                                    <p className="font-medium">
+                                        {formatDateKey(item.workDate, "EEE, dd MMM")}
+                                        <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">
+                                            {formatTime(item.clockIn)} – {formatTime(item.clockOut)}
+                                        </span>
+                                    </p>
+                                    <p className="text-xs wrap-break-word text-muted-foreground">{item.reason}</p>
+                                    {item.reviewNote ? (
+                                        <p className="text-xs wrap-break-word text-muted-foreground">
+                                            HR: {item.reviewNote}
                                         </p>
-                                        {item.reviewNote ? (
-                                            <p
-                                                className="max-w-56 truncate text-xs text-muted-foreground"
-                                                title={item.reviewNote}
-                                            >
-                                                HR: {item.reviewNote}
-                                            </p>
-                                        ) : null}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {formatTime(item.clockIn)} – {formatTime(item.clockOut)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <StatusBadge status={item.status} />
-                                    </TableCell>
-                                    <TableCell>
-                                        {item.status === "PENDING" ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                aria-label="Cancel request"
-                                                title="Cancel request"
-                                                disabled={cancel.isPending}
-                                                onClick={() => cancel.mutate(item.id)}
-                                            >
-                                                <XIcon />
-                                            </Button>
-                                        ) : null}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                                    ) : null}
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <StatusBadge status={item.status} />
+                                    {item.status === "PENDING" ? (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            aria-label="Cancel request"
+                                            title="Cancel request"
+                                            disabled={cancel.isPending}
+                                            onClick={() => cancel.mutate(item.id)}
+                                        >
+                                            <XIcon />
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                     {data && data.totalPages > 1 ? (
                         <CustomPagination
                             page={page}

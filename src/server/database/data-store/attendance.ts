@@ -123,6 +123,11 @@ export type FlaggedPunchRow = {
     serverReceivedAt: Date;
     source: PunchRecord["source"];
     reviewReason: PunchRecord["reviewReason"];
+    locationStatus: PunchRecord["locationStatus"];
+    locationCity: string | null;
+    locationState: string | null;
+    locationCountry: string | null;
+    locationAccuracyM: number | null;
     reviewedAt: Date | null;
     reviewedByName: string | null;
 };
@@ -151,6 +156,11 @@ export async function listFlaggedPunches(filter: {
                 serverReceivedAt: attendancePunchesTable.serverReceivedAt,
                 source: attendancePunchesTable.source,
                 reviewReason: attendancePunchesTable.reviewReason,
+                locationStatus: attendancePunchesTable.locationStatus,
+                locationCity: attendancePunchesTable.locationCity,
+                locationState: attendancePunchesTable.locationState,
+                locationCountry: attendancePunchesTable.locationCountry,
+                locationAccuracyM: attendancePunchesTable.locationAccuracyM,
                 reviewedAt: attendancePunchesTable.reviewedAt,
                 reviewedByName: usersTable.name,
             })

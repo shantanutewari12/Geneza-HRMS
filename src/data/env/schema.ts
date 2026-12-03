@@ -8,6 +8,8 @@ const serverEnvSchema = z.object({
     AUTH_SECRET: z.string().min(32, "must be at least 32 characters (generate with `openssl rand -base64 32`)"),
     AUTH_URL: z.url().optional(),
     STORAGE_DIR: z.string().min(1).default("./storage"),
+    /** Reverse-geocoding endpoint (Nominatim-compatible) used to turn a punch position into a city and state. */
+    REVERSE_GEOCODE_URL: z.url().default("https://nominatim.openstreetmap.org/reverse"),
     LLM_PROVIDER: z.enum(["huggingface"]).default("huggingface"),
     LLM_MODEL: z.string().min(1).optional(),
     HF_API_TOKEN: z.string().min(1).optional(),

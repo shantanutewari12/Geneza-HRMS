@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { RateLimitedError } from "@/lib/errors";
+import { createRateLimiter } from "@/lib/rate-limit";
 import {
     correctionIdSchema,
     createHolidaySchema,
@@ -10,6 +12,7 @@ import {
     listFlaggedPunchesSchema,
     monthlyReportQuerySchema,
     monthQuerySchema,
+    placeQuerySchema,
     punchIdSchema,
     punchSchema,
     requestCorrectionSchema,
@@ -18,6 +21,7 @@ import {
     yearSchema,
 } from "@/features/attendance/schemas";
 import { secureAction } from "@/server/actions/secure";
+import { resolvePlace } from "@/server/services/place-lookup";
 import {
     cancelCorrection,
     createHoliday,
@@ -44,8 +48,19 @@ export const punchAction = secureAction({
     permission: "attendance:punch",
     schema: punchSchema,
     handler: async ({ actor, input }) => {
-        const { punch, duplicate } = await recordPunch({ actor, input });
+        const { punch, duplicate } = await recordPunch({ actor, input, resolvePlace });
         return { punchId: punch.id, kind: punch.kind, punchedAt: punch.punchedAt, duplicate };
+    },
+});
+
+/** Names the city and state of a position, for the "your location" line on the clock-in card. */
+const placeLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
+export const resolvePlaceAction = secureAction({
+    permission: "attendance:punch",
+    schema: placeQuerySchema,
+    handler: async ({ actor, input }) => {
+        if (!placeLimiter.check(actor.userId).allowed) throw new RateLimitedError();
+        return { place: await resolvePlace(input.latitude, input.longitude) };
     },
 });
 

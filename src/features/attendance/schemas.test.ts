@@ -16,6 +16,24 @@ describe("punchSchema", () => {
         expect(parsed).toMatchObject({ kind: "IN", source: "WEB", deviceTime: null });
     });
 
+    it("treats a punch without a location as an unavailable one", () => {
+        expect(punchSchema.parse({ kind: "IN", idempotencyKey: key }).location).toEqual({ status: "UNAVAILABLE" });
+    });
+
+    it("accepts a shared location and a refusal, and drops unknown fields", () => {
+        const shared = punchSchema.parse({
+            kind: "IN",
+            idempotencyKey: key,
+            location: { status: "SHARED", latitude: 13.0827, longitude: 80.2707, accuracy: 18.5, altitude: 3 },
+        });
+        expect(shared.location).toEqual({ status: "SHARED", latitude: 13.0827, longitude: 80.2707, accuracy: 18.5 });
+        expect(punchSchema.parse({ kind: "IN", idempotencyKey: key, location: { status: "DENIED" } }).location).toEqual(
+            {
+                status: "DENIED",
+            },
+        );
+    });
+
     it("parses the device time into a Date", () => {
         const parsed = punchSchema.parse({
             kind: "OUT",
@@ -32,6 +50,11 @@ describe("punchSchema", () => {
         ["a non-uuid idempotency key", { idempotencyKey: "abc" }],
         ["a garbage device time", { deviceTime: "yesterday" }],
         ["a client trying to claim the CORRECTION source", { source: "CORRECTION" }],
+        ["a latitude off the planet", { location: { status: "SHARED", latitude: 91, longitude: 10 } }],
+        ["a longitude off the planet", { location: { status: "SHARED", latitude: 10, longitude: 181 } }],
+        ["a shared location without coordinates", { location: { status: "SHARED" } }],
+        ["an unknown location status", { location: { status: "GUESSED" } }],
+        ["a non-numeric coordinate", { location: { status: "SHARED", latitude: "12.9", longitude: 80.2 } }],
     ])("rejects %s", (_label, change) => {
         expect(punchSchema.safeParse({ kind: "IN", idempotencyKey: key, ...change }).success).toBe(false);
     });

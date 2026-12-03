@@ -20,6 +20,19 @@ const monthKeySchema = z
 /** "HH:mm", 24-hour, India Standard Time. */
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use the 24-hour format HH:mm");
 
+/** Where the device was at the tap. Without a fix the punch is still recorded, then flagged for HR review. */
+export const punchLocationSchema = z.discriminatedUnion("status", [
+    z.object({
+        status: z.literal("SHARED"),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+        /** Accuracy radius in metres, as reported by the device. */
+        accuracy: z.number().min(0).max(1_000_000).nullish(),
+    }),
+    z.object({ status: z.literal("DENIED") }),
+    z.object({ status: z.literal("UNAVAILABLE") }),
+]);
+
 /** A punch from the browser. The source can only be live or offline sync; corrections are created on the server. */
 export const punchSchema = z.object({
     kind: z.enum(PUNCH_KINDS),
@@ -30,6 +43,13 @@ export const punchSchema = z.object({
         .nullish()
         .transform((value) => (value ? new Date(value) : null)),
     source: z.enum(["WEB", "OFFLINE_SYNC"]).default("WEB"),
+    location: punchLocationSchema.default({ status: "UNAVAILABLE" }),
+});
+
+/** A position to be named (city and state). Never stored. */
+export const placeQuerySchema = z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
 });
 
 export const monthQuerySchema = z.object({
@@ -107,6 +127,7 @@ export const createHolidaySchema = z.object({
 
 export const holidayIdSchema = z.object({ holidayId: z.uuid() });
 
+export type PunchLocation = z.infer<typeof punchLocationSchema>;
 export type PunchInput = z.input<typeof punchSchema>;
 export type MonthQueryInput = z.input<typeof monthQuerySchema>;
 export type RosterQueryInput = z.input<typeof rosterQuerySchema>;

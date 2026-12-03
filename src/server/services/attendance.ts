@@ -6,6 +6,7 @@ import type {
     HrCorrectionInput,
     MonthlyReportQueryInput,
     MonthQueryInput,
+    PunchLocation,
     RequestCorrectionData,
     RosterQueryInput,
     ReviewCorrectionInput,
@@ -19,6 +20,7 @@ import {
     type DayRecord,
 } from "@/features/attendance/utils/attendance-rules";
 import { addDays, istDateKey, istInstant, monthRange } from "@/features/attendance/utils/ist";
+import type { Place } from "@/features/attendance/utils/place";
 import { getEmployeeFullName } from "@/features/employees/constants";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getTotalPages, normalizePagination, type Paginated } from "@/lib/pagination";
@@ -78,6 +80,8 @@ export type PunchView = {
     punchedAt: Date;
     source: PunchRecord["source"];
     needsReview: boolean;
+    /** Null for punches without a capture (corrections). Coordinates are null unless the status is SHARED. */
+    location: ({ status: NonNullable<PunchRecord["locationStatus"]>; accuracyM: number | null } & Place) | null;
 };
 
 export type DayView = DayRecord & { punches: PunchView[] };
@@ -88,6 +92,15 @@ const toPunchView = (punch: PunchRecord): PunchView => ({
     punchedAt: punch.punchedAt,
     source: punch.source,
     needsReview: punch.needsReview,
+    location: punch.locationStatus
+        ? {
+              status: punch.locationStatus,
+              city: punch.locationCity,
+              state: punch.locationState,
+              country: punch.locationCountry,
+              accuracyM: punch.locationAccuracyM,
+          }
+        : null,
 });
 
 async function holidayNames(from: string, to: string): Promise<Map<string, string>> {
@@ -136,15 +149,51 @@ const employmentOf = (employee: { dateOfJoining: string; exitDate: string | null
 
 // ---------------------------------------------------------------- punching
 
+/**
+ * The database columns for a punch location. Only the place name is kept: the coordinates have done their job once
+ * they have been looked up, and are deliberately not stored.
+ */
+function locationColumns(location: PunchLocation, place: Place | null) {
+    return location.status === "SHARED"
+        ? {
+              locationStatus: "SHARED" as const,
+              locationCity: place?.city ?? null,
+              locationState: place?.state ?? null,
+              locationCountry: place?.country ?? null,
+              locationAccuracyM: location.accuracy ?? null,
+          }
+        : {
+              locationStatus: location.status,
+              locationCity: null,
+              locationState: null,
+              locationCountry: null,
+              locationAccuracyM: null,
+          };
+}
+
 export async function recordPunch({
     actor,
     input,
     now = new Date(),
+    resolvePlace,
 }: {
     actor: Actor;
-    input: { kind: PunchKind; idempotencyKey: string; deviceTime: Date | null; source: "WEB" | "OFFLINE_SYNC" };
+    /** Turns the shared position into a city and state. Left out, no place name is recorded. */
+    resolvePlace?: (latitude: number, longitude: number) => Promise<Place | null>;
+    input: {
+        kind: PunchKind;
+        idempotencyKey: string;
+        deviceTime: Date | null;
+        source: "WEB" | "OFFLINE_SYNC";
+        location: PunchLocation;
+    };
 } & Clock): Promise<{ punch: PunchRecord; duplicate: boolean }> {
     const employeeId = requireEmployeeId(actor);
+    // Looked up before the transaction, so a slow lookup never holds the employee row locked.
+    const place =
+        input.location.status === "SHARED" && resolvePlace
+            ? await resolvePlace(input.location.latitude, input.location.longitude).catch(() => null)
+            : null;
 
     return withRules(() =>
         db.transaction(async (tx) => {
@@ -162,6 +211,7 @@ export async function recordPunch({
                 deviceTime: input.deviceTime,
                 source: input.source,
             });
+            const missingLocationReason = input.location.status === "SHARED" ? null : ("NO_LOCATION" as const);
             const previous = await findLatestPunch(employeeId, tx);
             assertPunchAllowed({
                 kind: input.kind,
@@ -179,8 +229,10 @@ export async function recordPunch({
                     workDate: istDateKey(effectiveAt),
                     source: input.source,
                     idempotencyKey: input.idempotencyKey,
-                    needsReview: reviewReason !== null,
-                    reviewReason,
+                    // A clock problem is the more serious reason, so it wins over a missing location.
+                    needsReview: (reviewReason ?? missingLocationReason) !== null,
+                    reviewReason: reviewReason ?? missingLocationReason,
+                    ...locationColumns(input.location, place),
                 },
                 tx,
             );

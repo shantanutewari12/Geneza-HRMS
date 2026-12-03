@@ -28,8 +28,8 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 }
 
 /**
- * Browser queue for punches taken offline. Only the punch kind, device time and idempotency key are stored:
- * no personal or other sensitive data ever lands in IndexedDB.
+ * Browser queue for punches taken offline. Only the punch kind, device time, idempotency key and the location fix
+ * taken at the tap are stored, and each entry is deleted as soon as the server has accepted or refused it.
  */
 export function createIndexedDbPunchStore(): PunchQueueStore {
     return {

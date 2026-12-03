@@ -52,8 +52,11 @@ async function person(overrides: Parameters<typeof addEmployee>[1] = {}, roles: 
     return { employee: linked, actor: actorFor(linked, roles) };
 }
 
+const CHENNAI = { status: "SHARED", latitude: 13.0827, longitude: 80.2707, accuracy: 20 };
+
+/** A punch from a device that shared its location, unless the test says otherwise. */
 const punchInput = (kind: "IN" | "OUT", extra: Record<string, unknown> = {}) =>
-    punchSchema.parse({ kind, idempotencyKey: crypto.randomUUID(), ...extra });
+    punchSchema.parse({ kind, idempotencyKey: crypto.randomUUID(), location: CHENNAI, ...extra });
 
 async function punchAt(actor: ReturnType<typeof actorFor>, kind: "IN" | "OUT", time: string, date = "2026-12-10") {
     return recordPunch({ actor, input: punchInput(kind), now: at(time, date) });
@@ -189,6 +192,94 @@ describe("recordPunch", () => {
             now: NOW,
         });
         expect(punch).toMatchObject({ needsReview: true, reviewReason: "CLOCK_SKEW", punchedAt: NOW });
+    });
+
+    it("stores only the place name for a shared location, never the coordinates, and exposes it on the day view", async () => {
+        const { actor } = await person();
+        const resolvePlace = vi.fn(async () => ({ city: "Lucknow", state: "Uttar Pradesh", country: "India" }));
+        const { punch } = await recordPunch({
+            actor,
+            input: punchInput("IN"),
+            now: at("09:31"),
+            resolvePlace,
+        });
+        expect(resolvePlace).toHaveBeenCalledWith(13.0827, 80.2707);
+        expect(punch).toMatchObject({
+            locationStatus: "SHARED",
+            locationCity: "Lucknow",
+            locationState: "Uttar Pradesh",
+            locationCountry: "India",
+            locationAccuracyM: 20,
+            needsReview: false,
+        });
+        expect(JSON.stringify(punch)).not.toMatch(/13\.0827|80\.2707/);
+        expect(Object.keys(punch)).not.toContain("latitude");
+
+        const today = await getTodayState({ actor, now: at("09:32") });
+        expect(today.punches[0]?.location).toEqual({
+            status: "SHARED",
+            city: "Lucknow",
+            state: "Uttar Pradesh",
+            country: "India",
+            accuracyM: 20,
+        });
+    });
+
+    it("records the punch without a place name when the lookup fails or is not configured", async () => {
+        const { actor } = await person();
+        const failing = await recordPunch({
+            actor,
+            input: punchInput("IN"),
+            now: at("09:31"),
+            resolvePlace: async () => {
+                throw new Error("geocoder down");
+            },
+        });
+        expect(failing.punch).toMatchObject({ locationStatus: "SHARED", locationCity: null, needsReview: false });
+
+        const other = await person();
+        const none = await recordPunch({ actor: other.actor, input: punchInput("IN"), now: at("09:31") });
+        expect(none.punch).toMatchObject({ locationStatus: "SHARED", locationCity: null, locationState: null });
+    });
+
+    it("never looks up a place for a punch without a shared location", async () => {
+        const { actor } = await person();
+        const resolvePlace = vi.fn(async () => ({ city: "Nowhere", state: null, country: null }));
+        const { punch } = await recordPunch({
+            actor,
+            input: punchInput("IN", { location: { status: "DENIED" } }),
+            now: at("09:31"),
+            resolvePlace,
+        });
+        expect(resolvePlace).not.toHaveBeenCalled();
+        expect(punch).toMatchObject({ locationStatus: "DENIED", locationCity: null });
+    });
+    it.each(["DENIED", "UNAVAILABLE"] as const)(
+        "still records the punch when location is %s, keeps no coordinates and flags it for review",
+        async (status) => {
+            const { actor } = await person();
+            const { punch } = await recordPunch({
+                actor,
+                input: punchInput("IN", { location: { status } }),
+                now: NOW,
+            });
+            expect(punch).toMatchObject({
+                locationStatus: status,
+                locationAccuracyM: null,
+                needsReview: true,
+                reviewReason: "NO_LOCATION",
+            });
+        },
+    );
+
+    it("reports a clock problem ahead of a missing location when both apply", async () => {
+        const { actor } = await person();
+        const { punch } = await recordPunch({
+            actor,
+            input: punchInput("IN", { deviceTime: at("08:00").toISOString(), location: { status: "DENIED" } }),
+            now: NOW,
+        });
+        expect(punch.reviewReason).toBe("CLOCK_SKEW");
     });
 
     it("rejects an offline punch older than a day", async () => {

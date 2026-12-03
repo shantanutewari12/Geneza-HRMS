@@ -202,13 +202,13 @@ export function evaluateDay({
     const withFlags = { ...base, late };
 
     if (openSince !== null) {
-        return { ...withFlags, status: isToday || date > today ? "PENDING" : "INCOMPLETE" };
+        return { ...withFlags, status: isToday ? "IN_PROGRESS" : date > today ? "PENDING" : "INCOMPLETE" };
     }
 
     // Today is not final until the shift is over: someone who clocked out for lunch can still clock back in, so
-    // a short day is "pending" (and not "left early") until a full day is worked or the shift has ended.
+    // a short day is "in progress" (and not "left early") until a full day is worked or the shift has ended.
     const dayInProgress = isToday && istMinutesOfDay(now) < toMinutes(policy.shiftEnd);
-    if (dayInProgress && workedMinutes < policy.fullDayMinutes) return { ...withFlags, status: "PENDING" };
+    if (dayInProgress && workedMinutes < policy.fullDayMinutes) return { ...withFlags, status: "IN_PROGRESS" };
 
     const status: DayStatus =
         workedMinutes >= policy.fullDayMinutes
@@ -255,7 +255,7 @@ export function summariseDays(days: readonly DayRecord[]): AttendanceSummary {
         incomplete,
         weekends: count("WEEKEND"),
         holidays: count("HOLIDAY"),
-        pending: count("PENDING"),
+        pending: count("PENDING") + count("IN_PROGRESS"),
         late: days.filter((day) => day.late).length,
         earlyDepartures: days.filter((day) => day.earlyDeparture).length,
         workedMinutes,

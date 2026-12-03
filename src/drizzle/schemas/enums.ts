@@ -2,6 +2,7 @@ import { pgEnum } from "drizzle-orm/pg-core";
 import {
     CORRECTION_STATUSES,
     PUNCH_KINDS,
+    LOCATION_STATUSES,
     PUNCH_REVIEW_REASONS,
     PUNCH_SOURCES,
 } from "../../features/attendance/constants";
@@ -20,5 +21,6 @@ export const genderEnum = pgEnum("gender", GENDERS);
 export const onboardingTaskStatusEnum = pgEnum("onboarding_task_status", ONBOARDING_TASK_STATUSES);
 export const punchKindEnum = pgEnum("punch_kind", PUNCH_KINDS);
 export const punchSourceEnum = pgEnum("punch_source", PUNCH_SOURCES);
+export const locationStatusEnum = pgEnum("location_status", LOCATION_STATUSES);
 export const punchReviewReasonEnum = pgEnum("punch_review_reason", PUNCH_REVIEW_REASONS);
 export const correctionStatusEnum = pgEnum("correction_status", CORRECTION_STATUSES);

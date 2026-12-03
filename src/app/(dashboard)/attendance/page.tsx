@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { PunchCard } from "@/features/attendance/components/punch-card";
 import { AttendanceCalendar } from "@/features/attendance/components/attendance-calendar";
 import { MyCorrections } from "@/features/attendance/components/my-corrections";
@@ -22,12 +22,14 @@ export default async function MyAttendancePage() {
                 </p>
             </div>
             {actor.employeeId ? (
-                <div className="grid gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
-                    <div className="space-y-4">
-                        <PunchCard />
+                <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[24rem_minmax(0,1fr)]">
+                    <div className="w-full max-w-xl min-w-0 space-y-4 2xl:max-w-none">
+                        <PunchCard name={actor.name} />
                         <MyCorrections />
                     </div>
-                    <AttendanceCalendar initialMonth={today.slice(0, 7)} today={today} />
+                    <div className="min-w-0">
+                        <AttendanceCalendar initialMonth={today.slice(0, 7)} today={today} />
+                    </div>
                 </div>
             ) : (
                 <p className="rounded-lg border p-6 text-sm text-muted-foreground">

@@ -71,7 +71,7 @@ export async function listAuditLogs(filter: AuditLogFilter) {
             .from(auditLogsTable)
             .leftJoin(usersTable, eq(usersTable.id, auditLogsTable.actorUserId))
             .where(where)
-            .orderBy(desc(auditLogsTable.createdAt), desc(auditLogsTable.id))
+            .orderBy(desc(auditLogsTable.createdAt), desc(auditLogsTable.seq))
             .limit(filter.limit)
             .offset(filter.offset),
         db.select({ total: count() }).from(auditLogsTable).where(where),

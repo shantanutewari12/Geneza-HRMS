@@ -1,4 +1,5 @@
 import type { PunchKind } from "@/features/attendance/constants";
+import type { PunchLocation } from "@/features/attendance/schemas";
 
 /** A punch recorded on the device while offline. The idempotency key makes re-sending it safe. */
 export type QueuedPunch = {
@@ -6,6 +7,8 @@ export type QueuedPunch = {
     kind: PunchKind;
     /** ISO timestamp from the device clock at the moment of the tap. */
     deviceTime: string;
+    /** Where the device was at the tap. Missing on punches queued by older versions of the app. */
+    location?: PunchLocation;
 };
 
 export interface PunchQueueStore {

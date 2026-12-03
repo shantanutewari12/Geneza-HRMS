@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { id } from "./shared";
 import { usersTable } from "./users";
 
@@ -23,6 +23,8 @@ export const auditLogsTable = pgTable(
         after: jsonb().$type<Record<string, unknown>>(),
         context: jsonb().$type<AuditContext>(),
         createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+        /** Strictly increasing insertion order: timestamps can tie (same transaction, coarse clocks), this cannot. */
+        seq: bigint({ mode: "number" }).generatedAlwaysAsIdentity().notNull(),
     },
     (table) => [
         index("audit_logs_entity_idx").on(table.entityType, table.entityId),

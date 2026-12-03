@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { PunchLocation } from "@/features/attendance/components/punch-location";
 import {
     CORRECTION_STATUS_LABELS,
     CORRECTION_STATUSES,
@@ -446,6 +447,20 @@ function FlaggedPunches() {
                                     </TableCell>
                                     <TableCell>
                                         {item.reviewReason ? PUNCH_REVIEW_REASON_LABELS[item.reviewReason] : "—"}
+                                        <PunchLocation
+                                            className="mt-1 flex"
+                                            location={
+                                                item.locationStatus
+                                                    ? {
+                                                          status: item.locationStatus,
+                                                          city: item.locationCity,
+                                                          state: item.locationState,
+                                                          country: item.locationCountry,
+                                                          accuracyM: item.locationAccuracyM,
+                                                      }
+                                                    : null
+                                            }
+                                        />
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {item.reviewedAt ? (

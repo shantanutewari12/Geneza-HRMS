@@ -1,7 +1,25 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+    boolean,
+    check,
+    date,
+    doublePrecision,
+    index,
+    pgTable,
+    text,
+    timestamp,
+    unique,
+    uniqueIndex,
+    uuid,
+} from "drizzle-orm/pg-core";
 import { employeesTable } from "./employees";
-import { correctionStatusEnum, punchKindEnum, punchReviewReasonEnum, punchSourceEnum } from "./enums";
+import {
+    correctionStatusEnum,
+    locationStatusEnum,
+    punchKindEnum,
+    punchReviewReasonEnum,
+    punchSourceEnum,
+} from "./enums";
 import { id, timestamps } from "./shared";
 import { usersTable } from "./users";
 
@@ -57,6 +75,16 @@ export const attendancePunchesTable = pgTable(
         /** The IST calendar day of `punchedAt`. */
         workDate: date({ mode: "string" }).notNull(),
         source: punchSourceEnum().notNull().default("WEB"),
+        /**
+         * Where the device was at the tap, as a place name only. The coordinates are used once to look the place up and are
+         * never stored. Null for corrections.
+         */
+        locationCity: text(),
+        locationState: text(),
+        locationCountry: text(),
+        /** Reported accuracy radius in metres. */
+        locationAccuracyM: doublePrecision(),
+        locationStatus: locationStatusEnum(),
         /** Generated per tap on the device: retries and double submits resolve to the same row. */
         idempotencyKey: text().notNull(),
         needsReview: boolean().notNull().default(false),

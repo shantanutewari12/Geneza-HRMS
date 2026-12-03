@@ -188,14 +188,14 @@ describe("evaluateDay", () => {
             today: "2026-12-10",
             now: at("12:30", "2026-12-10"),
         });
-        expect(today).toMatchObject({ status: "PENDING", clockedIn: true, workedMinutes: 180 });
+        expect(today).toMatchObject({ status: "IN_PROGRESS", clockedIn: true, workedMinutes: 180 });
     });
 
-    it("does not call today absent or early while the working day is still going on", () => {
+    it("keeps today in progress, not absent or early, while the working day is still going on", () => {
         const today = "2026-12-10";
         const short = [punch("IN", "09:30", today), punch("OUT", "09:32", today)];
         const midday = evaluate(short, { date: today, today, now: at("11:00", today) });
-        expect(midday).toMatchObject({ status: "PENDING", earlyDeparture: false });
+        expect(midday).toMatchObject({ status: "IN_PROGRESS", earlyDeparture: false });
 
         // Once the shift is over, too little time does count as absent, and a full day is present at any time.
         expect(evaluate(short, { date: today, today, now: at("19:00", today) }).status).toBe("ABSENT");

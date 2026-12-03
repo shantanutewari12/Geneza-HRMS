@@ -28,6 +28,7 @@ import {
     getTodayAction,
     hrCorrectionAction,
     requestCorrectionAction,
+    resolvePlaceAction,
     reviewCorrectionAction,
     reviewFlaggedPunchAction,
 } from "@/server/actions/attendance-actions";
@@ -39,6 +40,23 @@ export function useGetToday() {
         queryKey: keys.detail("today"),
         queryFn: async () => unwrapAction(await getTodayAction({})),
         refetchOnWindowFocus: true,
+    });
+}
+
+/**
+ * The city and state for a position. Coordinates are rounded to about a kilometre for both the cache key and the
+ * request, so walking around the office does not trigger new lookups.
+ */
+export function useGetPlace(position: { latitude: number; longitude: number } | null) {
+    const latitude = position ? Math.round(position.latitude * 100) / 100 : null;
+    const longitude = position ? Math.round(position.longitude * 100) / 100 : null;
+    return useQuery({
+        queryKey: ["place", latitude, longitude],
+        queryFn: async () =>
+            unwrapAction(await resolvePlaceAction({ latitude: latitude ?? 0, longitude: longitude ?? 0 })),
+        enabled: latitude !== null && longitude !== null,
+        staleTime: Infinity,
+        retry: false,
     });
 }
 
