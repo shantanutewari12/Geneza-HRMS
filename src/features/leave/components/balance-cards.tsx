@@ -5,14 +5,13 @@ import { DataWrapper } from "@/components/layout/data-wrapper";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGetMyBalances } from "@/features/leave/hooks/use-leave";
 import type { BalanceView } from "@/server/services/leave";
-import { cn } from "@/lib/utils";
 
 const ACCENTS = [
-    { bar: "bg-emerald-500", pending: "bg-emerald-500/30", text: "text-emerald-700 dark:text-emerald-400" },
-    { bar: "bg-sky-500", pending: "bg-sky-500/30", text: "text-sky-700 dark:text-sky-400" },
-    { bar: "bg-violet-500", pending: "bg-violet-500/30", text: "text-violet-700 dark:text-violet-400" },
-    { bar: "bg-amber-500", pending: "bg-amber-500/30", text: "text-amber-700 dark:text-amber-400" },
-    { bar: "bg-rose-500", pending: "bg-rose-500/30", text: "text-rose-700 dark:text-rose-400" },
+    { bar: "bg-emerald-500", pending: "bg-emerald-500/30" },
+    { bar: "bg-sky-500", pending: "bg-sky-500/30" },
+    { bar: "bg-violet-500", pending: "bg-violet-500/30" },
+    { bar: "bg-amber-500", pending: "bg-amber-500/30" },
+    { bar: "bg-rose-500", pending: "bg-rose-500/30" },
 ] as const;
 
 const days = (value: number) => `${value} ${value === 1 ? "day" : "days"}`;
@@ -34,7 +33,7 @@ export function BalanceCard({ balance, index = 0 }: { balance: BalanceView; inde
                         </p>
                     </div>
                     {balance.unlimited ? (
-                        <InfinityIcon className={cn("size-5", accent.text)} aria-label="No limit" />
+                        <InfinityIcon className="size-5 text-muted-foreground" aria-label="No limit" />
                     ) : null}
                 </div>
 
@@ -48,9 +47,7 @@ export function BalanceCard({ balance, index = 0 }: { balance: BalanceView; inde
                 ) : (
                     <>
                         <div className="flex items-baseline gap-1.5">
-                            <p className={cn("text-2xl font-semibold tracking-tight tabular-nums", accent.text)}>
-                                {balance.available}
-                            </p>
+                            <p className="text-2xl font-semibold tracking-tight tabular-nums">{balance.available}</p>
                             <p className="text-sm text-muted-foreground">of {balance.total} left</p>
                         </div>
                         <div

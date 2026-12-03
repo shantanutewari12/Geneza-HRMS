@@ -15,13 +15,20 @@ export const metadata: Metadata = {
     applicationName: clientEnv.NEXT_PUBLIC_APP_NAME,
     manifest: "/manifest.webmanifest",
     appleWebApp: { capable: true, title: "Geneza HRMS", statusBarStyle: "default" },
-    icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+    icons: {
+        icon: [
+            { url: "/favicon.ico", sizes: "any" },
+            { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+            { url: "/icons/favicon-96.png", sizes: "96x96", type: "image/png" },
+        ],
+        apple: "/icons/apple-touch-icon.png",
+    },
     robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
     themeColor: [
-        { media: "(prefers-color-scheme: light)", color: "#3b4fc4" },
+        { media: "(prefers-color-scheme: light)", color: "#0095da" },
         { media: "(prefers-color-scheme: dark)", color: "#1b1d2b" },
     ],
     width: "device-width",
