@@ -30,6 +30,14 @@ export const AUDIT_ACTIONS = [
     "LEAVE_RECORDED_BY_HR",
     "LEAVE_BALANCE_ADJUSTED",
     "LEAVE_CARRIED_FORWARD",
+    "TIMESHEET_ENTRY_CREATED",
+    "TIMESHEET_ENTRY_UPDATED",
+    "TIMESHEET_ENTRY_DELETED",
+    "TIMESHEET_SUBMITTED",
+    "TIMESHEET_PERIOD_CREATED",
+    "TIMESHEET_PERIOD_CLOSED",
+    "TIMESHEET_GROUP_CREATED",
+    "TIMESHEET_GROUP_UPDATED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -65,4 +73,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
     LEAVE_RECORDED_BY_HR: "Leave recorded by HR",
     LEAVE_BALANCE_ADJUSTED: "Leave balance adjusted",
     LEAVE_CARRIED_FORWARD: "Leave carried forward",
+    TIMESHEET_ENTRY_CREATED: "Timesheet entry created",
+    TIMESHEET_ENTRY_UPDATED: "Timesheet entry updated",
+    TIMESHEET_ENTRY_DELETED: "Timesheet entry deleted",
+    TIMESHEET_SUBMITTED: "Timesheet submitted",
+    TIMESHEET_PERIOD_CREATED: "Timesheet period created",
+    TIMESHEET_PERIOD_CLOSED: "Timesheet period closed",
+    TIMESHEET_GROUP_CREATED: "Timesheet project created",
+    TIMESHEET_GROUP_UPDATED: "Timesheet project updated",
 };

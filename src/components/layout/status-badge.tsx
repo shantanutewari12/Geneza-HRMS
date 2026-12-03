@@ -26,6 +26,7 @@ const TONE_BY_STATUS: Record<string, StatusTone> = {
     IN_PROGRESS: "info",
     ASSIGNED: "info",
     OPEN: "info",
+    CLOSED: "neutral",
     // negative
     REJECTED: "danger",
     CANCELLED: "danger",

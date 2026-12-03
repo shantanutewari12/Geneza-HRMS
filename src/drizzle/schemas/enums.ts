@@ -14,6 +14,7 @@ import {
     GENDERS,
     ONBOARDING_TASK_STATUSES,
 } from "../../features/employees/constants";
+import { TIMESHEET_PERIOD_STATUSES, TIMESHEET_STATUSES } from "../../features/timesheets/constants";
 
 export const userRoleEnum = pgEnum("user_role", USER_ROLES);
 export const employmentTypeEnum = pgEnum("employment_type", EMPLOYMENT_TYPES);
@@ -27,3 +28,5 @@ export const punchReviewReasonEnum = pgEnum("punch_review_reason", PUNCH_REVIEW_
 export const correctionStatusEnum = pgEnum("correction_status", CORRECTION_STATUSES);
 export const leaveStatusEnum = pgEnum("leave_status", LEAVE_STATUSES);
 export const leaveDayPartEnum = pgEnum("leave_day_part", LEAVE_DAY_PARTS);
+export const timesheetStatusEnum = pgEnum("timesheet_status", TIMESHEET_STATUSES);
+export const timesheetPeriodStatusEnum = pgEnum("timesheet_period_status", TIMESHEET_PERIOD_STATUSES);

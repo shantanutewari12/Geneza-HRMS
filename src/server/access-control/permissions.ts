@@ -27,9 +27,9 @@ export const UNSCOPED_PERMISSIONS = [
     "leave:apply",
     "leave:override",
     "leave:manage-types",
-    // timesheets & projects
+    // timesheets
     "timesheet:submit",
-    "project:manage",
+    "timesheet:manage",
     // payroll
     "payroll:view:self",
     "payroll:view:all",
@@ -146,7 +146,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionType[]> = {
         "leave:override",
         "leave:manage-types",
         "timesheet:view:all",
-        "project:manage",
+        "timesheet:manage",
         "announcement:manage",
         "calendar:manage",
         "helpdesk:manage",

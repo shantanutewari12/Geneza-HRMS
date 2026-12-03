@@ -2,6 +2,7 @@ import { DatabaseIcon, ServerIcon } from "lucide-react";
 import { DataCard } from "@/components/layout/data-card";
 import { PunchCard } from "@/features/attendance/components/punch-card";
 import { LeaveSnapshot } from "@/features/leave/components/leave-snapshot";
+import { TimesheetSnapshot } from "@/features/timesheets/components/timesheet-snapshot";
 import { requireActor } from "@/server/access-control/guards";
 import { getDatabaseHealth } from "@/server/database/health-probe";
 
@@ -24,7 +25,10 @@ export default async function DashboardPage() {
             {actor.employeeId ? (
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
                     <PunchCard name={actor.name} />
-                    <LeaveSnapshot />
+                    <div className="grid gap-4">
+                        <LeaveSnapshot />
+                        <TimesheetSnapshot />
+                    </div>
                 </div>
             ) : null}
             {database ? (

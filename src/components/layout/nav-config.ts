@@ -2,6 +2,7 @@ import {
     Building2Icon,
     CalendarCheckIcon,
     ClipboardCheckIcon,
+    ClipboardListIcon,
     FingerprintIcon,
     HistoryIcon,
     LayoutDashboardIcon,
@@ -83,6 +84,18 @@ export const navSections: NavSection[] = [
                 href: "/leave/manage",
                 icon: SlidersHorizontalIcon,
                 permission: ["leave:manage-types", "leave:override"],
+            },
+        ],
+    },
+    {
+        label: "Timesheets",
+        items: [
+            { title: "Timesheet", href: "/timesheet", icon: ClipboardListIcon, permission: "timesheet:submit" },
+            {
+                title: "Timesheet admin",
+                href: "/timesheet/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "timesheet:manage",
             },
         ],
     },

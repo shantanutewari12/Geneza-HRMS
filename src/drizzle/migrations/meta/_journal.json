@@ -71,6 +71,27 @@
       "when": 1796329144233,
       "tag": "0009_leave_management",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796335000000,
+      "tag": "0010_timesheets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796340000000,
+      "tag": "0011_timesheet_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796341000000,
+      "tag": "0012_timesheet_project_required",
+      "breakpoints": true
     }
   ]
 }

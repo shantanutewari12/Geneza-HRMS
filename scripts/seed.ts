@@ -7,6 +7,7 @@
  *      pnpm db:seed -- --reset (first removes every @geneza.test account and the org data, then re-creates it)
  *      pnpm db:seed -- --reset-attendance (re-creates only the sample punches and correction requests)
  *      pnpm db:seed -- --reset-leave (re-creates only the sample leave requests)
+ *      pnpm db:seed -- --reset-timesheet (re-creates only the sample timesheets)
  */
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -16,6 +17,8 @@ import { addDays, istDateKey, istInstant, istWeekday } from "@/features/attendan
 import { createEmployeeSchema } from "@/features/employees/schemas";
 import { SAMPLE_LEAVE_TYPES } from "@/features/leave/constants";
 import { createLeaveTypeSchema } from "@/features/leave/schemas";
+import { SAMPLE_TIMESHEET_GROUPS } from "@/features/timesheets/constants";
+import { buildPeriodLabel } from "@/features/timesheets/utils/period-label";
 import { updateDepartmentSchema } from "@/features/organization/schemas";
 import { db } from "@/server/database/client";
 import {
@@ -33,6 +36,16 @@ import {
 } from "@/server/database/data-store/leave";
 import { listOnboardingTasks } from "@/server/database/data-store/onboarding";
 import { listDepartments, listDesignations } from "@/server/database/data-store/organization";
+import {
+    findPeriodByDates,
+    findTimesheetByEmployeePeriod,
+    insertGroup,
+    insertPeriod,
+    insertTimesheet,
+    insertTimesheetEntry,
+    listGroupRows,
+    recalcTimesheetTotalMinutes,
+} from "@/server/database/data-store/timesheets";
 import { findUserByEmail } from "@/server/database/data-store/users";
 import { completeOnboardingTask, createEmployee } from "@/server/services/employee-admin";
 import { createHoliday } from "@/server/services/attendance";
@@ -453,6 +466,129 @@ if (
         console.warn("Seeded sample leave requests.");
     }
 }
+
+// Open periods (5-day + 7-day), groups, and a few sample sheets so the timesheet UI has data.
+if (process.argv.includes("--reset-timesheet")) {
+    await db.execute(sql`
+        delete from timesheets
+        where employee_id in (select id from employees where work_email like '%@geneza.test')
+    `);
+    await db.execute(sql`delete from timesheet_periods`);
+    await db.execute(sql`delete from timesheet_groups`);
+    console.warn("Removed existing development timesheet periods, groups and sheets.");
+}
+
+const weekday = istWeekday(todayKey); // 0 Sun … 6 Sat
+const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+const weekStart = addDays(todayKey, mondayOffset);
+const period7Start = weekStart;
+const period7End = addDays(weekStart, 6);
+const period5Start = addDays(weekStart, -7);
+const period5End = addDays(weekStart, -3);
+
+async function ensurePeriod(startDate: string, endDate: string) {
+    const existing = await findPeriodByDates(startDate, endDate);
+    if (existing) return existing;
+    return insertPeriod({
+        label: buildPeriodLabel(startDate),
+        startDate,
+        endDate,
+        status: "OPEN",
+    });
+}
+
+const period7 = await ensurePeriod(period7Start, period7End);
+const period5 = await ensurePeriod(period5Start, period5End);
+
+const existingGroups = await listGroupRows();
+if (existingGroups.length === 0) {
+    for (const sample of SAMPLE_TIMESHEET_GROUPS) {
+        await insertGroup({ name: sample.name, isActive: sample.isActive });
+    }
+}
+const groups = await listGroupRows({ activeOnly: true });
+const platformGroup = groups.find((group: { name: string }) => group.name === "Platform") ?? groups[0];
+const clientGroup = groups.find((group: { name: string }) => group.name === "Client delivery") ?? groups[1] ?? platformGroup;
+if (!platformGroup) throw new Error("Seed expects at least one timesheet project.");
+
+if (
+    shantanuId &&
+    joshuaId &&
+    !(await findTimesheetByEmployeePeriod(shantanuId, period7.id)) &&
+    !(await findTimesheetByEmployeePeriod(shantanuId, period5.id))
+) {
+    const draft = await insertTimesheet({
+        employeeId: shantanuId,
+        periodId: period7.id,
+        status: "DRAFT",
+        totalMinutes: 0,
+    });
+    await insertTimesheetEntry({
+        timesheetId: draft.id,
+        actualDate: period7Start,
+        groupId: platformGroup.id,
+        invoicable: false,
+        itemVal: null,
+        fromTime: "09:00",
+        toTime: "17:36",
+        workMinutes: 516,
+        remarks: "Timesheet module rewrite.",
+    });
+    await insertTimesheetEntry({
+        timesheetId: draft.id,
+        actualDate: addDays(period7Start, 1),
+        groupId: clientGroup!.id,
+        invoicable: true,
+        itemVal: "INV-1001",
+        fromTime: "10:00",
+        toTime: "18:00",
+        workMinutes: 480,
+        remarks: "Client delivery.",
+    });
+    await recalcTimesheetTotalMinutes(draft.id);
+
+    const submitted = await insertTimesheet({
+        employeeId: shantanuId,
+        periodId: period5.id,
+        status: "SUBMITTED",
+        submittedAt: new Date(),
+        totalMinutes: 0,
+    });
+    await insertTimesheetEntry({
+        timesheetId: submitted.id,
+        actualDate: period5Start,
+        groupId: platformGroup.id,
+        invoicable: false,
+        itemVal: null,
+        fromTime: "09:00",
+        toTime: "17:00",
+        workMinutes: 480,
+        remarks: "Previous period work.",
+    });
+    await recalcTimesheetTotalMinutes(submitted.id);
+
+    const rejected = await insertTimesheet({
+        employeeId: joshuaId,
+        periodId: period7.id,
+        status: "REJECTED",
+        submittedAt: new Date(),
+        totalMinutes: 0,
+    });
+    await insertTimesheetEntry({
+        timesheetId: rejected.id,
+        actualDate: period7Start,
+        groupId: platformGroup.id,
+        invoicable: false,
+        itemVal: null,
+        fromTime: "09:00",
+        toTime: "13:00",
+        workMinutes: 240,
+        remarks: "Needs clearer remarks.",
+    });
+    await recalcTimesheetTotalMinutes(rejected.id);
+    console.warn("Seeded sample timesheet periods, projects and entries.");
+}
+
 console.warn("\nDevelopment accounts (sign in with the email):");
 for (const person of PEOPLE) console.warn(`  ${person.role.padEnd(14)} ${person.email}`);
 console.warn(`\nSeed complete: ${created} people created, ${PEOPLE.length - created} already existed.`);

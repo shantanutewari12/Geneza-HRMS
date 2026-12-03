@@ -109,6 +109,19 @@ double quotes and 120 columns.
 - Routes: `/leave` (my balances, applications, calendar), `/leave/team` (approvals and team balances),
   `/leave/manage` (HR: leave types, record leave, adjustments, carry forward). The dashboard shows a leave widget.
 
+## Timesheets
+
+- Employees log daily progress against HR-defined **periods** (open/closed date ranges). One timesheet per employee
+  per period (created lazily). Entries store From/To as 24h `HH:mm`; `work_minutes` is the source of truth.
+- Flow (`/timesheet?period=&step=1|2|3|4`): choose open period → add daily progress (required project, invoicable /
+  item val, times, remarks) → view details → submit. Edit/delete only while the sheet is draft/rejected and the
+  period is open. Submit is idempotent if already submitted. Overlapping times on the same employee+date are
+  rejected. Approval UI is out of scope for this phase (statuses still include APPROVED/REJECTED).
+- HR manages periods and projects at `/timesheet/manage` (`timesheet:manage`). Period labels are auto-generated
+  (`{weekOfMonth} WEEK {Mon}#{yy}`). Legacy `/timesheets` redirects to `/timesheet`.
+- Dashboard shows the current open period status and logged minutes. Seed with `pnpm db:seed`
+  (`--reset-timesheet` rebuilds sample periods, projects and entries).
+
 ## Testing
 
 Automated tests run against PGlite (in-process Postgres) using the real migrations, so no database server is needed:
@@ -129,5 +142,6 @@ messages never echo secret values. See `.env.example`.
 
 ## Project status
 
-Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance) and 5 (leave) are complete. See the phase list in the original brief for the build order; each module adds its
-own schema, permissions, tests and navigation entry together.
+Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
+(leave) and 6 (timesheets) are complete. See the phase list in the original brief for the build order; each module
+adds its own schema, permissions, tests and navigation entry together.

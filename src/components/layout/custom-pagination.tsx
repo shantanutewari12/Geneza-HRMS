@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronFirstIcon, ChevronLastIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
 import { buildPageList } from "@/lib/pagination";
@@ -11,9 +11,18 @@ type CustomPaginationProps = {
     totalItems?: number;
     pageSize?: number;
     onPageChange: (page: number) => void;
+    /** Adds first/last page controls (used by timesheet submit). */
+    showEnds?: boolean;
 };
 
-export function CustomPagination({ page, totalPages, totalItems, pageSize, onPageChange }: CustomPaginationProps) {
+export function CustomPagination({
+    page,
+    totalPages,
+    totalItems,
+    pageSize,
+    onPageChange,
+    showEnds = false,
+}: CustomPaginationProps) {
     const from = totalItems && pageSize ? Math.min((page - 1) * pageSize + 1, totalItems) : null;
     const to = totalItems && pageSize ? Math.min(page * pageSize, totalItems) : null;
 
@@ -26,6 +35,19 @@ export function CustomPagination({ page, totalPages, totalItems, pageSize, onPag
             </p>
             <Pagination className="mx-0 w-auto">
                 <PaginationContent>
+                    {showEnds ? (
+                        <PaginationItem>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="First page"
+                                disabled={page <= 1}
+                                onClick={() => onPageChange(1)}
+                            >
+                                <ChevronFirstIcon className="size-4" />
+                            </Button>
+                        </PaginationItem>
+                    ) : null}
                     <PaginationItem>
                         <Button
                             variant="ghost"
@@ -67,6 +89,19 @@ export function CustomPagination({ page, totalPages, totalItems, pageSize, onPag
                             <ChevronRightIcon className="size-4" />
                         </Button>
                     </PaginationItem>
+                    {showEnds ? (
+                        <PaginationItem>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Last page"
+                                disabled={page >= totalPages}
+                                onClick={() => onPageChange(totalPages)}
+                            >
+                                <ChevronLastIcon className="size-4" />
+                            </Button>
+                        </PaginationItem>
+                    ) : null}
                 </PaginationContent>
             </Pagination>
         </div>
