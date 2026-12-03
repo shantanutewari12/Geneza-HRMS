@@ -4,6 +4,7 @@ import { Controller, type Control, type FieldValues, type Path } from "react-hoo
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 type BaseProps<T extends FieldValues> = {
@@ -111,6 +112,75 @@ export function SelectField<T extends FieldValues>({
                     </Select>
                     {description ? <FieldDescription>{description}</FieldDescription> : null}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+            )}
+        />
+    );
+}
+
+/** A number input. An empty box is stored as `null`, so optional limits ("no limit") are easy to express. */
+export function NumberField<T extends FieldValues>({
+    control,
+    name,
+    label,
+    description,
+    disabled,
+    placeholder,
+    step = 1,
+    min,
+    max,
+}: BaseProps<T> & { placeholder?: string; step?: number; min?: number; max?: number }) {
+    return (
+        <Controller
+            name={name}
+            control={control}
+            render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor={fieldId(name)}>{label}</FieldLabel>
+                    <Input
+                        id={fieldId(name)}
+                        type="number"
+                        inputMode="decimal"
+                        name={field.name}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        value={field.value ?? ""}
+                        onChange={(event) =>
+                            field.onChange(event.target.value === "" ? null : Number(event.target.value))
+                        }
+                        step={step}
+                        min={min}
+                        max={max}
+                        disabled={disabled}
+                        placeholder={placeholder}
+                        aria-invalid={fieldState.invalid}
+                    />
+                    {description ? <FieldDescription>{description}</FieldDescription> : null}
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+            )}
+        />
+    );
+}
+
+/** An on/off switch with its label and description beside it. */
+export function SwitchField<T extends FieldValues>({ control, name, label, description, disabled }: BaseProps<T>) {
+    return (
+        <Controller
+            name={name}
+            control={control}
+            render={({ field, fieldState }) => (
+                <Field orientation="horizontal" data-invalid={fieldState.invalid}>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                        <FieldLabel htmlFor={fieldId(name)}>{label}</FieldLabel>
+                        {description ? <FieldDescription>{description}</FieldDescription> : null}
+                    </div>
+                    <Switch
+                        id={fieldId(name)}
+                        checked={field.value === true}
+                        onCheckedChange={(checked) => field.onChange(checked)}
+                        disabled={disabled}
+                    />
                 </Field>
             )}
         />

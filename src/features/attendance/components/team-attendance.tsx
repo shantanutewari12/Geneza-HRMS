@@ -82,7 +82,7 @@ export function TeamAttendance({ today, currentMonth }: TeamAttendanceProps) {
                     <DataCard
                         title="Present"
                         value={counts?.present ?? "–"}
-                        description={counts ? `${counts.halfDay} half day` : undefined}
+                        description={counts ? `${counts.halfDay} half day · ${counts.onLeave} on leave` : undefined}
                         isLoading={roster.isLoading}
                     />
                     <DataCard title="Absent" value={counts?.absent ?? "–"} isLoading={roster.isLoading} />

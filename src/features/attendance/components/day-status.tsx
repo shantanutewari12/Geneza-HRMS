@@ -59,6 +59,13 @@ export const DAY_TONE: Record<DayStatus, DayTone> = {
         panel: "border-sky-500/25 bg-sky-500/10",
         text: "text-sky-700 dark:text-sky-400",
     },
+    ON_LEAVE: {
+        badge: "bg-indigo-500/10 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300",
+        cell: "border-indigo-500/25 bg-indigo-500/8 hover:bg-indigo-500/14",
+        dot: "bg-indigo-500",
+        panel: "border-indigo-500/25 bg-indigo-500/8",
+        text: "text-indigo-700 dark:text-indigo-300",
+    },
     NOT_EMPLOYED: {
         badge: "bg-secondary text-muted-foreground",
         cell: "border-transparent bg-transparent opacity-40",

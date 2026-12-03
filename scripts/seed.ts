@@ -6,6 +6,7 @@
  * Run: pnpm db:seed            (adds whatever is missing; safe to repeat)
  *      pnpm db:seed -- --reset (first removes every @geneza.test account and the org data, then re-creates it)
  *      pnpm db:seed -- --reset-attendance (re-creates only the sample punches and correction requests)
+ *      pnpm db:seed -- --reset-leave (re-creates only the sample leave requests)
  */
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -13,6 +14,8 @@ import { departmentsTable, designationsTable, employeesTable } from "@/drizzle/s
 import type { UserRole } from "@/features/auth/constants";
 import { addDays, istDateKey, istInstant, istWeekday } from "@/features/attendance/utils/ist";
 import { createEmployeeSchema } from "@/features/employees/schemas";
+import { SAMPLE_LEAVE_TYPES } from "@/features/leave/constants";
+import { createLeaveTypeSchema } from "@/features/leave/schemas";
 import { updateDepartmentSchema } from "@/features/organization/schemas";
 import { db } from "@/server/database/client";
 import {
@@ -22,6 +25,12 @@ import {
     listPunchesForEmployees,
 } from "@/server/database/data-store/attendance";
 import { findEmployeeByWorkEmail, updateEmployeeRow } from "@/server/database/data-store/employees";
+import {
+    findLeaveTypeByCode,
+    insertLeaveRequest,
+    insertLeaveType,
+    listLeaveRequestRows,
+} from "@/server/database/data-store/leave";
 import { listOnboardingTasks } from "@/server/database/data-store/onboarding";
 import { listDepartments, listDesignations } from "@/server/database/data-store/organization";
 import { findUserByEmail } from "@/server/database/data-store/users";
@@ -346,6 +355,104 @@ for (const person of PEOPLE) {
     }
 }
 if (seededDays > 0) console.warn(`Seeded ${seededDays} days of sample attendance.`);
+// Leave types HR would normally configure in the app, plus a few requests so the balances, approval queue,
+// calendar and dashboard have something to show. `--reset-leave` removes the development accounts' requests first.
+for (const sample of SAMPLE_LEAVE_TYPES) {
+    if (await findLeaveTypeByCode(sample.code)) continue;
+    await insertLeaveType(createLeaveTypeSchema.parse(sample));
+}
+if (process.argv.includes("--reset-leave")) {
+    await db.execute(sql`
+        delete from leave_requests
+        where employee_id in (select id from employees where work_email like '%@geneza.test')
+    `);
+    console.warn("Removed existing development leave requests.");
+}
+const weekdayOnOrAfter = (date: string) => {
+    let day = date;
+    while (istWeekday(day) === 0 || istWeekday(day) === 6) day = addDays(day, 1);
+    return day;
+};
+const shantanuId = employeeIds.get("shantanu");
+const joshuaId = employeeIds.get("joshua");
+const paulUser = await findUserByEmail("paul@geneza.test");
+const shantanuUser = await findUserByEmail("shantanu@geneza.test");
+const joshuaUser = await findUserByEmail("joshua@geneza.test");
+if (
+    shantanuId &&
+    joshuaId &&
+    paulUser &&
+    shantanuUser &&
+    joshuaUser &&
+    (await listLeaveRequestRows({ offset: 0, limit: 1, employeeId: shantanuId })).total === 0
+) {
+    const typeId = async (code: string) => (await findLeaveTypeByCode(code))?.id;
+    const casual = await typeId("CL");
+    const sick = await typeId("SL");
+    const earned = await typeId("EL");
+    if (casual && sick && earned) {
+        const pastDay = weekdayOnOrAfter(addDays(todayKey, -21));
+        const rejectedDay = weekdayOnOrAfter(addDays(todayKey, -9));
+        const pendingStart = weekdayOnOrAfter(addDays(todayKey, 9));
+        const soonDay = weekdayOnOrAfter(addDays(todayKey, 3));
+        const decided = { decidedByUserId: paulUser.id, decidedAt: new Date() };
+
+        // Someone who is on leave did not punch in: clear the sample punches for that day.
+        await db.execute(sql`
+            delete from attendance_punches where employee_id = ${shantanuId} and work_date = ${pastDay}
+        `);
+        await insertLeaveRequest({
+            employeeId: shantanuId,
+            leaveTypeId: casual,
+            startDate: pastDay,
+            endDate: pastDay,
+            dayPart: "FULL",
+            days: 1,
+            reason: "Family function.",
+            status: "APPROVED",
+            requestedByUserId: shantanuUser.id,
+            decisionNote: "Enjoy.",
+            ...decided,
+        });
+        await insertLeaveRequest({
+            employeeId: shantanuId,
+            leaveTypeId: sick,
+            startDate: rejectedDay,
+            endDate: rejectedDay,
+            dayPart: "FULL",
+            days: 1,
+            reason: "Not feeling well.",
+            status: "REJECTED",
+            requestedByUserId: shantanuUser.id,
+            decisionNote: "Release day: please take it after the deployment.",
+            ...decided,
+        });
+        await insertLeaveRequest({
+            employeeId: shantanuId,
+            leaveTypeId: earned,
+            startDate: pendingStart,
+            endDate: weekdayOnOrAfter(addDays(pendingStart, 1)),
+            dayPart: "FULL",
+            days: 2,
+            reason: "Short trip home.",
+            status: "PENDING",
+            requestedByUserId: shantanuUser.id,
+        });
+        await insertLeaveRequest({
+            employeeId: joshuaId,
+            leaveTypeId: casual,
+            startDate: soonDay,
+            endDate: soonDay,
+            dayPart: "FIRST_HALF",
+            days: 0.5,
+            reason: "Doctor's appointment.",
+            status: "APPROVED",
+            requestedByUserId: joshuaUser.id,
+            ...decided,
+        });
+        console.warn("Seeded sample leave requests.");
+    }
+}
 console.warn("\nDevelopment accounts (sign in with the email):");
 for (const person of PEOPLE) console.warn(`  ${person.role.padEnd(14)} ${person.email}`);
 console.warn(`\nSeed complete: ${created} people created, ${PEOPLE.length - created} already existed.`);

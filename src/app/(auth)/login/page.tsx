@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { getSafeRedirect } from "@/features/auth/utils/safe-redirect";
@@ -22,9 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
         <Card className="w-full max-w-sm">
             <CardHeader className="items-center text-center">
-                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground">
-                    G
-                </div>
+                <BrandLogo variant="full" priority className="mx-auto mb-3 w-56 max-w-full" />
                 <CardTitle className="text-lg">Geneza HRMS</CardTitle>
                 <CardDescription>Sign in with your company account</CardDescription>
             </CardHeader>

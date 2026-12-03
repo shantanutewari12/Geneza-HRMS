@@ -91,6 +91,24 @@ double quotes and 120 columns.
 - Routes: `/attendance` (my calendar), `/attendance/team` (daily roster and monthly report, scoped by role),
   `/attendance/employee/[id]` (read-only view), `/attendance/manage` (HR: corrections, flagged punches, holidays).
 
+## Leave
+
+- Leave types are configurable by HR (`/leave/manage`): annual days (empty = unlimited), paid or unpaid, half days,
+  notice, back-dating, maximum consecutive days, carry forward, and whether weekends and holidays count.
+- Balances keep only allocated, carried forward and adjustment values per employee, type and year. Used and pending
+  days are summed from requests, so they cannot drift. Rows are created on first use and prorated for joiners.
+- Days are counted on the server, skipping weekly offs and holidays unless the type counts them. A request never spans
+  two calendar years and a half day applies to a single date. Overlaps and balances are checked under a per-employee
+  lock, so two requests sent at once cannot both pass.
+- Approval: nobody decides their own request, approvers must have the employee in scope, team leads can approve up to
+  2 days, the balance is re-checked on approval, and a rejection needs a note. Owners can cancel pending requests, and
+  approved ones only before they start. HR can record leave, adjust balances (with a reason) and run the idempotent
+  year-end carry forward. Every decision and adjustment is audited.
+- Approved leave shows as "On leave" in attendance. Leave actions are never queued offline; the dialogs are disabled
+  with a notice until the connection returns.
+- Routes: `/leave` (my balances, applications, calendar), `/leave/team` (approvals and team balances),
+  `/leave/manage` (HR: leave types, record leave, adjustments, carry forward). The dashboard shows a leave widget.
+
 ## Testing
 
 Automated tests run against PGlite (in-process Postgres) using the real migrations, so no database server is needed:
@@ -111,5 +129,5 @@ messages never echo secret values. See `.env.example`.
 
 ## Project status
 
-Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding) and 4 (attendance) are complete. See the phase list in the original brief for the build order; each module adds its
+Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance) and 5 (leave) are complete. See the phase list in the original brief for the build order; each module adds its
 own schema, permissions, tests and navigation entry together.

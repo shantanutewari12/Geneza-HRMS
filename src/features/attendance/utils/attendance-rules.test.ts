@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { istInstant } from "@/features/attendance/utils/ist";
+import type { LeaveOnDay } from "@/features/leave/utils/leave-days";
 import {
     assertPunchAllowed,
     buildSessions,
@@ -18,7 +19,14 @@ const employed: { joinDate: string; exitDate: string | null } = { joinDate: "202
 
 function evaluate(
     punches: ReturnType<typeof punch>[],
-    options: { date?: string; today?: string; now?: Date; holiday?: string | null; employment?: typeof employed } = {},
+    options: {
+        date?: string;
+        today?: string;
+        now?: Date;
+        holiday?: string | null;
+        leave?: LeaveOnDay | null;
+        employment?: typeof employed;
+    } = {},
 ) {
     const date = options.date ?? DAY;
     return evaluateDay({
@@ -27,6 +35,7 @@ function evaluate(
         today: options.today ?? "2026-12-10",
         now: options.now ?? at("12:00", options.today ?? "2026-12-10"),
         holidayName: options.holiday ?? null,
+        leave: options.leave ?? null,
         employment: options.employment ?? employed,
     });
 }
@@ -235,6 +244,8 @@ describe("summariseDays", () => {
             earlyDeparture: false,
             clockedIn: false,
             holidayName: null,
+            leaveName: null,
+            leaveDayPart: null,
         };
         const summary = summariseDays([
             base,
@@ -270,5 +281,59 @@ describe("workedMinutesOf", () => {
         expect(workedMinutesOf(punches, at("12:30"))).toBe(120 + 30);
         expect(workedMinutesOf(punches, null)).toBe(120);
         expect(workedMinutesOf([], at("12:30"))).toBe(0);
+    });
+});
+
+describe("evaluateDay with approved leave", () => {
+    const full: LeaveOnDay = { name: "Casual leave", dayPart: "FULL" };
+    const firstHalf: LeaveOnDay = { name: "Casual leave", dayPart: "FIRST_HALF" };
+    const secondHalf: LeaveOnDay = { name: "Casual leave", dayPart: "SECOND_HALF" };
+
+    it("marks a day of full leave as on leave instead of absent, in the past, today or ahead", () => {
+        expect(evaluate([], { leave: full })).toMatchObject({
+            status: "ON_LEAVE",
+            leaveName: "Casual leave",
+            leaveDayPart: "FULL",
+        });
+        expect(evaluate([], { date: "2026-12-10", leave: full }).status).toBe("ON_LEAVE");
+        expect(evaluate([], { date: "2026-12-15", leave: full }).status).toBe("ON_LEAVE");
+    });
+
+    it("lets holidays and weekly offs win over leave, and keeps leave out of dates outside employment", () => {
+        expect(evaluate([], { holiday: "Diwali", leave: full }).status).toBe("HOLIDAY");
+        expect(evaluate([], { date: "2026-12-05", leave: full }).status).toBe("WEEKEND");
+        expect(evaluate([], { leave: full, employment: { joinDate: "2026-12-02", exitDate: null } }).status).toBe(
+            "NOT_EMPLOYED",
+        );
+    });
+
+    it("still counts work done on a day of leave", () => {
+        const worked = evaluate([punch("IN", "09:30"), punch("OUT", "18:30")], { leave: full });
+        expect(worked).toMatchObject({ status: "PRESENT", leaveName: "Casual leave" });
+    });
+
+    it("expects only half a day on half-day leave", () => {
+        const half = [punch("IN", "09:30"), punch("OUT", "14:00")];
+        expect(evaluate(half).status).toBe("HALF_DAY");
+        expect(evaluate(half, { leave: secondHalf }).status).toBe("PRESENT");
+        expect(evaluate([], { leave: firstHalf }).status).toBe("ABSENT");
+    });
+
+    it("does not flag lateness on a first-half leave, or a early finish on a second-half leave", () => {
+        const afternoon = [punch("IN", "13:30"), punch("OUT", "18:30")];
+        expect(evaluate(afternoon).late).toBe(true);
+        expect(evaluate(afternoon, { leave: firstHalf }).late).toBe(false);
+
+        const morning = [punch("IN", "09:30"), punch("OUT", "14:00")];
+        expect(evaluate(morning).earlyDeparture).toBe(true);
+        expect(evaluate(morning, { leave: secondHalf }).earlyDeparture).toBe(false);
+    });
+
+    it("counts leave days in the summary without treating them as working days", () => {
+        const summary = summariseDays([
+            evaluate([], { leave: full }),
+            evaluate([punch("IN", "09:30"), punch("OUT", "18:30")]),
+        ]);
+        expect(summary).toMatchObject({ onLeave: 1, present: 1, absent: 0, workingDays: 1 });
     });
 });

@@ -1,7 +1,7 @@
 import { formatMinutes, type DayRecord } from "@/features/attendance/utils/attendance-rules";
 import { formatPlace, type Place } from "@/features/attendance/utils/place";
 
-type DayLike = Pick<DayRecord, "status" | "workedMinutes" | "holidayName" | "clockedIn">;
+type DayLike = Pick<DayRecord, "status" | "workedMinutes" | "holidayName" | "clockedIn" | "leaveName" | "leaveDayPart">;
 
 /** The headline and a line of detail for the selected-day panel. */
 export function describeDay(day: DayLike): { title: string; hint: string } {
@@ -23,6 +23,8 @@ export function describeDay(day: DayLike): { title: string; hint: string } {
             return { title: day.holidayName ?? "Holiday", hint: "Company holiday" };
         case "WEEKEND":
             return { title: "Weekly off", hint: "No attendance expected" };
+        case "ON_LEAVE":
+            return { title: day.leaveName ?? "On leave", hint: "Approved leave" };
         case "NOT_EMPLOYED":
             return { title: "Not employed", hint: "Outside your employment dates" };
         case "PENDING":
@@ -34,6 +36,7 @@ export function describeDay(day: DayLike): { title: string; hint: string } {
 export function calendarCellLabel(day: DayLike): string {
     if (day.status === "HOLIDAY") return day.holidayName ?? "Holiday";
     if (day.status === "WEEKEND") return "Weekly off";
+    if (day.status === "ON_LEAVE") return day.leaveName ?? "On leave";
     if (day.workedMinutes > 0 && day.status !== "PENDING") return formatMinutes(day.workedMinutes);
     if (day.status === "ABSENT") return "Absent";
     if (day.status === "INCOMPLETE") return "No clock out";

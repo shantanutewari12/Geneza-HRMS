@@ -17,6 +17,8 @@ const day = (overrides: Partial<DayRecord> = {}): DayRecord => ({
     earlyDeparture: false,
     clockedIn: false,
     holidayName: null,
+    leaveName: null,
+    leaveDayPart: null,
     ...overrides,
 });
 
@@ -38,6 +40,9 @@ describe("describeDay", () => {
         expect(describeDay(day({ status: "HOLIDAY", holidayName: "Christmas" })).title).toBe("Christmas");
         expect(describeDay(day({ status: "PENDING", workedMinutes: 0 })).title).toBe("Not marked yet");
         expect(describeDay(day({ status: "NOT_EMPLOYED", workedMinutes: 0 })).title).toBe("Not employed");
+        expect(describeDay(day({ status: "ON_LEAVE", workedMinutes: 0, leaveName: "Casual leave" })).title).toBe(
+            "Casual leave",
+        );
     });
 
     it("says someone is working while clocked in", () => {
@@ -61,6 +66,9 @@ describe("calendarCellLabel", () => {
             "Christmas",
         );
         expect(calendarCellLabel(day({ status: "WEEKEND", workedMinutes: 0 }))).toBe("Weekly off");
+        expect(calendarCellLabel(day({ status: "ON_LEAVE", workedMinutes: 0, leaveName: "Sick leave" }))).toBe(
+            "Sick leave",
+        );
         expect(calendarCellLabel(day({ status: "ABSENT", workedMinutes: 0 }))).toBe("Absent");
         expect(calendarCellLabel(day({ status: "INCOMPLETE", workedMinutes: 0 }))).toBe("No clock out");
     });

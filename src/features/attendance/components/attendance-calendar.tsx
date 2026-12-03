@@ -17,7 +17,16 @@ import { formatDateKey } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const LEGEND = ["PRESENT", "HALF_DAY", "ABSENT", "INCOMPLETE", "IN_PROGRESS", "HOLIDAY", "WEEKEND"] as const;
+const LEGEND = [
+    "PRESENT",
+    "HALF_DAY",
+    "ABSENT",
+    "INCOMPLETE",
+    "IN_PROGRESS",
+    "ON_LEAVE",
+    "HOLIDAY",
+    "WEEKEND",
+] as const;
 
 type AttendanceCalendarProps = {
     /** Month shown first ("YYYY-MM"), from the server so the page and the browser agree. */
@@ -121,7 +130,7 @@ export function AttendanceCalendar({ initialMonth, today, employeeId }: Attendan
                                                 onClick={() => setSelected(day.date)}
                                                 aria-pressed={isSelected}
                                                 aria-current={isToday ? "date" : undefined}
-                                                aria-label={`${formatDateKey(day.date)}: ${day.holidayName ?? DAY_STATUS_LABELS[day.status]}`}
+                                                aria-label={`${formatDateKey(day.date)}: ${day.holidayName ?? (day.status === "ON_LEAVE" ? day.leaveName : null) ?? DAY_STATUS_LABELS[day.status]}`}
                                                 className={cn(
                                                     "flex min-h-14 min-w-0 flex-col items-stretch justify-between rounded-lg border p-1 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:min-h-24 @xl:p-2",
                                                     tone.cell,

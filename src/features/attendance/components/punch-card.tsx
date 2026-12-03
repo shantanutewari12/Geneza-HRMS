@@ -71,7 +71,7 @@ export function PunchCard({ name }: { name: string }) {
 
     const clock = now ? formatClockParts(now) : null;
     const timeline = data ? buildTimeline({ date: data.date, punches: all, now, isToday: true }) : null;
-    const offDay = data?.day.status === "HOLIDAY" || data?.day.status === "WEEKEND";
+    const offDay = data?.day.status === "HOLIDAY" || data?.day.status === "WEEKEND" || data?.day.status === "ON_LEAVE";
     const hint = now && !clockedIn && all.length === 0 && !offDay ? arrivalHint(now) : null;
 
     const buttonLabel =
@@ -143,7 +143,7 @@ export function PunchCard({ name }: { name: string }) {
                                                 <DayStatusBadge status={data.day.status} />
                                                 {offDay ? (
                                                     <span className="text-sm text-muted-foreground">
-                                                        {data.day.holidayName ?? "Weekly off"}
+                                                        {data.day.holidayName ?? data.day.leaveName ?? "Weekly off"}
                                                     </span>
                                                 ) : data.day.firstIn ? (
                                                     <span

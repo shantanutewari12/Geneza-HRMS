@@ -13,6 +13,7 @@ import {
     MapPinIcon,
     MapPinOffIcon,
     PartyPopperIcon,
+    PlaneIcon,
     SunIcon,
     TimerIcon,
     type LucideIcon,
@@ -36,6 +37,7 @@ const STATUS_ICON: Record<DayStatus, LucideIcon> = {
     INCOMPLETE: ClockAlertIcon,
     WEEKEND: CalendarOffIcon,
     HOLIDAY: PartyPopperIcon,
+    ON_LEAVE: PlaneIcon,
     NOT_EMPLOYED: CircleDashedIcon,
     IN_PROGRESS: SunIcon,
     PENDING: CircleHelpIcon,
@@ -89,6 +91,11 @@ export function DayDetailsPanel({ day, canRequestCorrection, onRequestCorrection
                         </Badge>
                     ) : null}
                     {day.earlyDeparture ? <Badge variant="outline">Left early</Badge> : null}
+                    {day.leaveName && day.status !== "ON_LEAVE" ? (
+                        <Badge variant="outline">
+                            {day.leaveDayPart === "FULL" ? "Worked on leave" : "Half day leave"}
+                        </Badge>
+                    ) : null}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 text-sm">
@@ -106,7 +113,10 @@ export function DayDetailsPanel({ day, canRequestCorrection, onRequestCorrection
                         <Stat label="Last out" value={day.lastOut ? formatTime12(day.lastOut) : "—"} />
                         <Stat label="Worked" value={formatMinutes(day.workedMinutes)} />
                     </div>
-                ) : day.status === "WEEKEND" || day.status === "HOLIDAY" || day.status === "NOT_EMPLOYED" ? null : (
+                ) : day.status === "WEEKEND" ||
+                  day.status === "HOLIDAY" ||
+                  day.status === "ON_LEAVE" ||
+                  day.status === "NOT_EMPLOYED" ? null : (
                     <p className="text-muted-foreground">No punches recorded.</p>
                 )}
 

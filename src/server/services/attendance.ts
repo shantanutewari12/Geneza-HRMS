@@ -22,6 +22,7 @@ import {
 import { addDays, istDateKey, istInstant, monthRange } from "@/features/attendance/utils/ist";
 import type { Place } from "@/features/attendance/utils/place";
 import { getEmployeeFullName } from "@/features/employees/constants";
+import { leaveByDay, type LeaveOnDay } from "@/features/leave/utils/leave-days";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getTotalPages, normalizePagination, type Paginated } from "@/lib/pagination";
 import type { Actor } from "@/server/access-control/actor";
@@ -54,6 +55,7 @@ import {
 import { writeAuditLog } from "@/server/database/data-store/audit-logs";
 import { employeeScopeCondition } from "@/server/database/data-store/employee-scope-filter";
 import { findEmployeeById, findEmployeeByIdForUpdate } from "@/server/database/data-store/employees";
+import { listApprovedLeaveSpans } from "@/server/services/leave";
 
 type Clock = { now?: Date };
 
@@ -107,11 +109,28 @@ async function holidayNames(from: string, to: string): Promise<Map<string, strin
     return new Map((await listHolidaysInRange(from, to)).map((holiday) => [holiday.date, holiday.name]));
 }
 
+type LeaveCalendar = ReadonlyMap<string, LeaveOnDay>;
+const NO_LEAVE: LeaveCalendar = new Map();
+
+/** Approved leave for each employee, by date, so the calendar can mark leave days instead of absences. */
+async function leaveCalendars(
+    employeeIds: readonly string[],
+    from: string,
+    to: string,
+): Promise<ReadonlyMap<string, LeaveCalendar>> {
+    if (employeeIds.length === 0) return new Map();
+    const spans = await listApprovedLeaveSpans({ employeeIds, from, to });
+    const byEmployee = new Map<string, typeof spans>();
+    for (const span of spans) byEmployee.set(span.employeeId, [...(byEmployee.get(span.employeeId) ?? []), span]);
+    return new Map([...byEmployee].map(([employeeId, own]) => [employeeId, leaveByDay(own, from, to)]));
+}
+
 function evaluateRange({
     from,
     to,
     punches,
     holidays,
+    leave = NO_LEAVE,
     employment,
     now,
 }: {
@@ -119,6 +138,7 @@ function evaluateRange({
     to: string;
     punches: readonly PunchRecord[];
     holidays: ReadonlyMap<string, string>;
+    leave?: LeaveCalendar;
     employment: { joinDate: string; exitDate: string | null };
     now: Date;
 }): DayView[] {
@@ -135,6 +155,7 @@ function evaluateRange({
             today,
             now,
             holidayName: holidays.get(date) ?? null,
+            leave: leave.get(date) ?? null,
             employment,
         });
         days.push({ ...record, punches: dayPunches.map(toPunchView) });
@@ -247,16 +268,18 @@ export async function getTodayState({ actor, now = new Date() }: { actor: Actor 
     if (!employee) throw new NotFoundError("Employee not found.");
 
     const date = istDateKey(now);
-    const [punches, holidays, latest] = await Promise.all([
+    const [punches, holidays, latest, leave] = await Promise.all([
         listPunchesForEmployees([employeeId], date, date),
         holidayNames(date, date),
         findLatestPunch(employeeId),
+        leaveCalendars([employeeId], date, date),
     ]);
     const [day] = evaluateRange({
         from: date,
         to: date,
         punches,
         holidays,
+        leave: leave.get(employeeId),
         employment: employmentOf(employee),
         now,
     });
@@ -300,11 +323,20 @@ export async function getAttendanceMonth({
     if (!allowed) throw new ForbiddenError("You do not have access to this employee's attendance.");
 
     const { from, to } = monthRange(query.month);
-    const [punches, holidays] = await Promise.all([
+    const [punches, holidays, leave] = await Promise.all([
         listPunchesForEmployees([employee.id], from, to),
         holidayNames(from, to),
+        leaveCalendars([employee.id], from, to),
     ]);
-    const days = evaluateRange({ from, to, punches, holidays, employment: employmentOf(employee), now });
+    const days = evaluateRange({
+        from,
+        to,
+        punches,
+        holidays,
+        leave: leave.get(employee.id),
+        employment: employmentOf(employee),
+        now,
+    });
 
     return {
         employee: {
@@ -388,13 +420,18 @@ export async function getDailyRoster({
         search: query.search,
         departmentId: query.departmentId,
     });
-    const [punches, holidays] = await Promise.all([
+    const [punches, holidays, leave] = await Promise.all([
         listPunchesForEmployees(
             people.map((person) => person.id),
             query.date,
             query.date,
         ),
         holidayNames(query.date, query.date),
+        leaveCalendars(
+            people.map((person) => person.id),
+            query.date,
+            query.date,
+        ),
     ]);
 
     const punchesByEmployee = new Map<string, PunchRecord[]>();
@@ -408,6 +445,7 @@ export async function getDailyRoster({
             to: query.date,
             punches: punchesByEmployee.get(person.id) ?? [],
             holidays,
+            leave: leave.get(person.id),
             employment: employmentOf(person),
             now,
         });
@@ -442,13 +480,18 @@ export async function getMonthlyReport({
         search: query.search,
         departmentId: query.departmentId,
     });
-    const [punches, holidays] = await Promise.all([
+    const [punches, holidays, leave] = await Promise.all([
         listPunchesForEmployees(
             people.map((person) => person.id),
             from,
             to,
         ),
         holidayNames(from, to),
+        leaveCalendars(
+            people.map((person) => person.id),
+            from,
+            to,
+        ),
     ]);
     const punchesByEmployee = new Map<string, PunchRecord[]>();
     for (const punch of punches) {
@@ -467,6 +510,7 @@ export async function getMonthlyReport({
                 to,
                 punches: punchesByEmployee.get(person.id) ?? [],
                 holidays,
+                leave: leave.get(person.id),
                 employment: employmentOf(person),
                 now,
             }),

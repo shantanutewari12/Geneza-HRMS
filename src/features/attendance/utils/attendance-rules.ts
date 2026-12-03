@@ -6,6 +6,8 @@ import {
     type PunchSource,
 } from "@/features/attendance/constants";
 import { istDateKey, istMinutesOfDay, istWeekday } from "@/features/attendance/utils/ist";
+import type { LeaveDayPart } from "@/features/leave/constants";
+import type { LeaveOnDay } from "@/features/leave/utils/leave-days";
 
 /** A business-rule violation. `code` maps onto the action error codes (VALIDATION or CONFLICT). */
 export class PunchRuleError extends Error {
@@ -143,6 +145,9 @@ export type DayRecord = {
     /** Currently clocked in (only ever true for today). */
     clockedIn: boolean;
     holidayName: string | null;
+    /** Approved leave covering the day (the leave type's name), whether or not it ended up marking the day. */
+    leaveName: string | null;
+    leaveDayPart: LeaveDayPart | null;
 };
 
 export function isWeeklyOff(date: string, policy = ATTENDANCE_POLICY): boolean {
@@ -156,6 +161,7 @@ export function evaluateDay({
     today,
     now,
     holidayName,
+    leave = null,
     employment,
     policy = ATTENDANCE_POLICY,
 }: {
@@ -164,6 +170,8 @@ export function evaluateDay({
     today: string;
     now: Date;
     holidayName: string | null;
+    /** Approved leave on this day, if any. */
+    leave?: LeaveOnDay | null;
     employment: { joinDate: string; exitDate: string | null };
     policy?: typeof ATTENDANCE_POLICY;
 }): DayRecord {
@@ -188,6 +196,8 @@ export function evaluateDay({
         earlyDeparture: false,
         clockedIn,
         holidayName: holidayName ?? null,
+        leaveName: leave?.name ?? null,
+        leaveDayPart: leave?.dayPart ?? null,
     };
 
     if (date < employment.joinDate || (employment.exitDate !== null && date > employment.exitDate)) {
@@ -196,9 +206,19 @@ export function evaluateDay({
     if (holidayName) return { ...base, status: "HOLIDAY" };
     if (isWeeklyOff(date, policy)) return { ...base, status: "WEEKEND" };
 
+    // A full day of approved leave is not an absence. If the person worked anyway, the work still counts.
+    if (leave?.dayPart === "FULL" && sessions.length === 0) return { ...base, status: "ON_LEAVE" };
+
     if (sessions.length === 0) return { ...base, status: date < today ? "ABSENT" : "PENDING" };
 
-    const late = firstIn !== null && istMinutesOfDay(firstIn) > toMinutes(policy.shiftStart) + policy.graceMinutes;
+    // On a half day of leave only the other half is expected, so half a day's work is a full day here.
+    const halfDayLeave = leave !== null && leave.dayPart !== "FULL";
+    const fullDayMinutes = halfDayLeave ? policy.halfDayMinutes : policy.fullDayMinutes;
+
+    const late =
+        firstIn !== null &&
+        leave?.dayPart !== "FIRST_HALF" &&
+        istMinutesOfDay(firstIn) > toMinutes(policy.shiftStart) + policy.graceMinutes;
     const withFlags = { ...base, late };
 
     if (openSince !== null) {
@@ -208,16 +228,15 @@ export function evaluateDay({
     // Today is not final until the shift is over: someone who clocked out for lunch can still clock back in, so
     // a short day is "in progress" (and not "left early") until a full day is worked or the shift has ended.
     const dayInProgress = isToday && istMinutesOfDay(now) < toMinutes(policy.shiftEnd);
-    if (dayInProgress && workedMinutes < policy.fullDayMinutes) return { ...withFlags, status: "IN_PROGRESS" };
+    if (dayInProgress && workedMinutes < fullDayMinutes) return { ...withFlags, status: "IN_PROGRESS" };
 
     const status: DayStatus =
-        workedMinutes >= policy.fullDayMinutes
-            ? "PRESENT"
-            : workedMinutes >= policy.halfDayMinutes
-              ? "HALF_DAY"
-              : "ABSENT";
+        workedMinutes >= fullDayMinutes ? "PRESENT" : workedMinutes >= policy.halfDayMinutes ? "HALF_DAY" : "ABSENT";
     const earlyDeparture =
-        lastOut !== null && workedMinutes > 0 && istMinutesOfDay(lastOut) < toMinutes(policy.shiftEnd);
+        lastOut !== null &&
+        workedMinutes > 0 &&
+        leave?.dayPart !== "SECOND_HALF" &&
+        istMinutesOfDay(lastOut) < toMinutes(policy.shiftEnd);
     return { ...withFlags, status, earlyDeparture };
 }
 
@@ -228,6 +247,7 @@ export type AttendanceSummary = {
     incomplete: number;
     weekends: number;
     holidays: number;
+    onLeave: number;
     pending: number;
     late: number;
     earlyDepartures: number;
@@ -255,6 +275,7 @@ export function summariseDays(days: readonly DayRecord[]): AttendanceSummary {
         incomplete,
         weekends: count("WEEKEND"),
         holidays: count("HOLIDAY"),
+        onLeave: count("ON_LEAVE"),
         pending: count("PENDING") + count("IN_PROGRESS"),
         late: days.filter((day) => day.late).length,
         earlyDepartures: days.filter((day) => day.earlyDeparture).length,

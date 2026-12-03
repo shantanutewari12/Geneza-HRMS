@@ -21,6 +21,15 @@ export const AUDIT_ACTIONS = [
     "ATTENDANCE_PUNCH_REVIEWED",
     "HOLIDAY_CREATED",
     "HOLIDAY_DELETED",
+    "LEAVE_TYPE_CREATED",
+    "LEAVE_TYPE_UPDATED",
+    "LEAVE_REQUESTED",
+    "LEAVE_APPROVED",
+    "LEAVE_REJECTED",
+    "LEAVE_CANCELLED",
+    "LEAVE_RECORDED_BY_HR",
+    "LEAVE_BALANCE_ADJUSTED",
+    "LEAVE_CARRIED_FORWARD",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -47,4 +56,13 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
     ATTENDANCE_PUNCH_REVIEWED: "Flagged punch reviewed",
     HOLIDAY_CREATED: "Holiday added",
     HOLIDAY_DELETED: "Holiday removed",
+    LEAVE_TYPE_CREATED: "Leave type created",
+    LEAVE_TYPE_UPDATED: "Leave type updated",
+    LEAVE_REQUESTED: "Leave requested",
+    LEAVE_APPROVED: "Leave approved",
+    LEAVE_REJECTED: "Leave rejected",
+    LEAVE_CANCELLED: "Leave cancelled",
+    LEAVE_RECORDED_BY_HR: "Leave recorded by HR",
+    LEAVE_BALANCE_ADJUSTED: "Leave balance adjusted",
+    LEAVE_CARRIED_FORWARD: "Leave carried forward",
 };

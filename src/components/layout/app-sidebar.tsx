@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { filterNavSections, findActiveNavHref, navSections } from "@/components/layout/nav-config";
 import { NavUser, type NavUserData } from "@/components/layout/nav-user";
 import {
@@ -43,8 +44,8 @@ export function AppSidebar({ permissions, user, ...props }: AppSidebarProps) {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" render={<Link href="/" />}>
-                            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                                G
+                            <div className="flex size-8 shrink-0 items-center justify-center">
+                                <BrandLogo variant="icon" className="size-8 object-contain" />
                             </div>
                             <div className="grid flex-1 text-left leading-tight">
                                 <span className="truncate font-medium">{clientEnv.NEXT_PUBLIC_APP_NAME}</span>
