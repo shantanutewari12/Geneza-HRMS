@@ -40,7 +40,9 @@ async function hfJson(url: string, token: string, body: unknown): Promise<unknow
                 ? " Invalid or unauthorized HF_API_TOKEN."
                 : response.status === 404
                   ? " Check LLM_MODEL / EMBEDDING_MODEL."
-                  : "";
+                  : response.status === 402
+                    ? " Hugging Face Inference Providers require prepaid credits or PRO."
+                    : "";
         throw new AppError(
             "INTERNAL",
             `${HF_PROVIDER_FAILED_MESSAGE}${hint}${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`,

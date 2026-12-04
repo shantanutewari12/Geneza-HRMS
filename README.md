@@ -221,10 +221,9 @@ data).
   empty/loading/error states. Soft in-memory rate limit per user. Not listed in the sidebar.
 - **AI policy library** (`/ai/manage`, `ai:manage-documents` for HR / SUPER_ADMIN): upload PDF/DOCX/TXT → extract →
   chunk → embed → store; reindex / archive / delete.
-- **Providers**: Hugging Face Inference when `HF_API_TOKEN` is set (router chat + embeddings). Without a token,
-  indexing still uses deterministic mock embeddings, but Ask AI returns a clear configuration message instead of
-  inventing stub grounded answers. Greetings (`hey`, `thanks`, …) skip retrieval. Retrieval drops low-similarity
-  chunks. Set `HF_API_TOKEN` (and optionally `LLM_MODEL`) in `.env.local`, then restart.
+- **Providers** (`LLM_PROVIDER`): `extractive` (indexed text only), `groq` (free generative via `GROQ_API_KEY`), or
+  `huggingface` (`HF_API_TOKEN`). HF Inference Providers often return **402** without prepaid credits — the app then
+  auto-falls back to extractive grounded answers. Greetings skip retrieval. Low-similarity chunks are dropped.
 - **Storage**: private keys under `ai-policies/{documentId}/…` in `STORAGE_DIR` (`/storage/` in `.gitignore`).
 - **Embeddings**: jsonb float[384] (MiniLM-L6-v2 dims) for Postgres + PGlite portability. Migration enables
   `CREATE EXTENSION vector` when available (Docker pgvector image); retrieval uses JS cosine similarity so Vitest /

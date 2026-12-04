@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-    BotIcon,
     Building2Icon,
     CalendarCheckIcon,
     ClipboardCheckIcon,
@@ -17,12 +16,7 @@ import {
 import { DataCard } from "@/components/layout/data-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AnnouncementSnapshot } from "@/features/announcements/components/announcement-snapshot";
-import { PunchCard } from "@/features/attendance/components/punch-card";
-import { formatMinutes } from "@/features/attendance/utils/attendance-rules";
-import { LeaveSnapshot } from "@/features/leave/components/leave-snapshot";
-import { PayrollSnapshot } from "@/features/payroll/components/payroll-snapshot";
-import { TimesheetSnapshot } from "@/features/timesheets/components/timesheet-snapshot";
+import { EmployeeGlance } from "@/features/dashboard/components/employee-glance";
 import { formatDate } from "@/lib/date";
 import type { DashboardOverview } from "@/server/services/dashboard";
 
@@ -50,125 +44,67 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-                <p className="text-sm text-muted-foreground">
-                    Role-aware overview for your day: attendance, approvals, and the numbers you need.
-                </p>
-            </div>
+            {hasEmployee ? <EmployeeGlance overview={employee} actorName={actorName} /> : null}
 
-            {showQueues ? (
-                <Card size="sm">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-base">Action queues</CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-wrap gap-2">
-                        {team.enabled || queues.leaveApprovals > 0 ? (
-                            <QueueLink
-                                href="/approvals"
-                                label="Approvals inbox"
-                                count={queues.leaveApprovals + queues.timesheetApprovals}
-                            />
-                        ) : null}
-                        {queues.leaveApprovals > 0 ? (
-                            <QueueLink href="/leave/team" label="Leave approvals" count={queues.leaveApprovals} />
-                        ) : null}
-                        {queues.timesheetApprovals > 0 ? (
-                            <QueueLink
-                                href="/approvals?tab=timesheet"
-                                label="Timesheet approvals"
-                                count={queues.timesheetApprovals}
-                            />
-                        ) : null}
-                        {hr.enabled ? (
-                            <QueueLink
-                                href="/profile/requests/manage"
-                                label="Profile changes"
-                                count={queues.profileChanges}
-                            />
-                        ) : null}
-                        {hr.enabled ? (
-                            <QueueLink
-                                href="/attendance/manage"
-                                label="Attendance review"
-                                count={queues.attendanceFlags}
-                            />
-                        ) : null}
-                        {team.enabled ? (
-                            <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/team" />}>
-                                Team overview
-                            </Button>
-                        ) : null}
-                    </CardContent>
-                </Card>
+            {!hasEmployee ? (
+                <div className="px-6 md:px-10">
+                    <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
+                    <p className="text-sm text-muted-foreground">
+                        Role-aware overview for your day: approvals and the numbers you need.
+                    </p>
+                </div>
             ) : null}
 
-            {hasEmployee ? (
-                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
-                    <PunchCard name={actorName} />
-                    <div className="grid gap-4">
-                        <LeaveSnapshot />
-                        <TimesheetSnapshot />
-                        <PayrollSnapshot />
-                        <AnnouncementSnapshot />
-                        <Card size="sm">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="flex items-center gap-2 text-base">
-                                    <BotIcon className="size-4" />
-                                    Ask AI
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-sm text-muted-foreground">
-                                    Use the chat button in the bottom-right corner for policy Q&amp;A grounded in
-                                    indexed HR documents.
-                                </p>
-                            </CardContent>
-                        </Card>
-                        {employee.attendanceSummary ? (
-                            <Card size="sm">
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-base">My attendance · {employee.month}</CardTitle>
-                                </CardHeader>
-                                <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    <DataCard title="Present" value={employee.attendanceSummary.present} />
-                                    <DataCard title="Absent" value={employee.attendanceSummary.absent} />
-                                    <DataCard title="Late" value={employee.attendanceSummary.late} />
-                                    <DataCard
-                                        title="On leave"
-                                        value={employee.attendanceSummary.onLeave}
-                                        description={
-                                            employee.pendingOwnLeaves > 0
-                                                ? `${employee.pendingOwnLeaves} pending request(s)`
-                                                : undefined
-                                        }
-                                    />
-                                    <DataCard title="Open tickets" value={employee.openHelpdeskTickets} />
-                                    <DataCard title="Assigned assets" value={employee.assignedAssets} />
-                                </CardContent>
-                            </Card>
-                        ) : null}
-                        {employee.upcomingHolidays.length > 0 ? (
-                            <Card size="sm">
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-base">Upcoming holidays</CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                    {employee.upcomingHolidays.map((holiday) => (
-                                        <div key={holiday.date} className="flex items-center justify-between text-sm">
-                                            <span>{holiday.name}</span>
-                                            <span className="text-muted-foreground">{formatDate(holiday.date)}</span>
-                                        </div>
-                                    ))}
-                                </CardContent>
-                            </Card>
-                        ) : null}
-                    </div>
+            {showQueues ? (
+                <div className="mx-auto max-w-[1160px] px-6 md:px-10">
+                    <Card size="sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-base">Action queues</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap gap-2">
+                            {team.enabled || queues.leaveApprovals > 0 ? (
+                                <QueueLink
+                                    href="/approvals"
+                                    label="Approvals inbox"
+                                    count={queues.leaveApprovals + queues.timesheetApprovals}
+                                />
+                            ) : null}
+                            {queues.leaveApprovals > 0 ? (
+                                <QueueLink href="/leave/team" label="Leave approvals" count={queues.leaveApprovals} />
+                            ) : null}
+                            {queues.timesheetApprovals > 0 ? (
+                                <QueueLink
+                                    href="/approvals?tab=timesheet"
+                                    label="Timesheet approvals"
+                                    count={queues.timesheetApprovals}
+                                />
+                            ) : null}
+                            {hr.enabled ? (
+                                <QueueLink
+                                    href="/profile/requests/manage"
+                                    label="Profile changes"
+                                    count={queues.profileChanges}
+                                />
+                            ) : null}
+                            {hr.enabled ? (
+                                <QueueLink
+                                    href="/attendance/manage"
+                                    label="Attendance review"
+                                    count={queues.attendanceFlags}
+                                />
+                            ) : null}
+                            {team.enabled ? (
+                                <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/team" />}>
+                                    Team overview
+                                </Button>
+                            ) : null}
+                        </CardContent>
+                    </Card>
                 </div>
             ) : null}
 
             {team.enabled ? (
-                <section className="space-y-3">
+                <section className="mx-auto max-w-[1160px] space-y-3 px-6 md:px-10">
                     <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-medium tracking-tight text-muted-foreground">Team</h2>
                         <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/team" />}>
@@ -232,7 +168,7 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
             ) : null}
 
             {hr.enabled ? (
-                <section className="space-y-3">
+                <section className="mx-auto max-w-[1160px] space-y-3 px-6 md:px-10">
                     <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-medium tracking-tight text-muted-foreground">HR overview</h2>
                         <div className="flex flex-wrap gap-2">
@@ -273,7 +209,7 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
             ) : null}
 
             {payroll.enabled ? (
-                <section className="space-y-3">
+                <section className="mx-auto max-w-[1160px] space-y-3 px-6 md:px-10">
                     <div className="flex items-center justify-between gap-2">
                         <h2 className="text-sm font-medium tracking-tight text-muted-foreground">Payroll</h2>
                         <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/payroll/manage" />}>
@@ -293,7 +229,7 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
             ) : null}
 
             {system.enabled ? (
-                <section className="space-y-3">
+                <section className="mx-auto max-w-[1160px] space-y-3 px-6 md:px-10">
                     <h2 className="text-sm font-medium tracking-tight text-muted-foreground">System</h2>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <DataCard
@@ -336,21 +272,8 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                 </section>
             ) : null}
 
-            {employee.attendanceSummary && hasEmployee ? (
-                <p className="text-xs text-muted-foreground">
-                    Average worked time this month: {formatMinutes(employee.attendanceSummary.averageWorkedMinutes)}.
-                    {employee.pendingOwnLeaves > 0 ? (
-                        <>
-                            {" "}
-                            You have {employee.pendingOwnLeaves} pending leave request
-                            {employee.pendingOwnLeaves === 1 ? "" : "s"}.
-                        </>
-                    ) : null}
-                </p>
-            ) : null}
-
             {!hasEmployee && !team.enabled && !hr.enabled && !payroll.enabled && !system.enabled ? (
-                <Card>
+                <Card className="mx-auto max-w-[1160px]">
                     <CardContent className="py-8 text-center text-sm text-muted-foreground">
                         No widgets for your current roles yet. Ask HR to link an employee record if you need
                         self-service.

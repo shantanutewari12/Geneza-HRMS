@@ -9,14 +9,16 @@ vi.mock("@/server/database/client", async () => {
 import { usersTable } from "@/drizzle/schemas";
 import { actorFor, addEmployee, createOrgFixture, type OrgFixture } from "@tests/helpers/org-fixtures";
 import { CHUNK_OVERLAP_CHARS } from "@/features/ai-assistant/constants";
-import { ForbiddenError } from "@/lib/errors";
+import { AppError, ForbiddenError } from "@/lib/errors";
 import { chunkPolicyText } from "@/server/ai/chunk";
 import { AI_SYSTEM_RULES, assembleAiPrompt } from "@/server/ai/prompt";
+import { createExtractiveLlmProvider } from "@/server/ai/providers/extractive";
 import { mockEmbedText } from "@/server/ai/providers/mock";
 import { setAiProvidersForTests } from "@/server/ai/providers";
 import { createMockEmbeddingProvider, createMockLlmProvider } from "@/server/ai/providers/mock";
 import {
     createUnavailableLlmProvider,
+    HF_BILLING_NOTICE,
     HF_PROVIDER_FAILED_MESSAGE,
     HF_TOKEN_MISSING_MESSAGE,
 } from "@/server/ai/providers/unavailable";
@@ -249,6 +251,55 @@ describe("askAiAssistant", () => {
             input: { question: "How many casual leave days am I entitled to?" },
         });
         expect(result.assistantMessage.content).toBe(HF_PROVIDER_FAILED_MESSAGE);
+        expect(result.citations.length).toBeGreaterThan(0);
+    });
+
+    it("falls back to extractive grounded text when the provider returns a billing/credits error", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        setAiProvidersForTests({
+            embedding: createMockEmbeddingProvider(),
+            llm: {
+                name: "billing-fail",
+                async complete() {
+                    throw new AppError(
+                        "INTERNAL",
+                        `${HF_PROVIDER_FAILED_MESSAGE} (402: Purchase pre-paid credits to continue using Inference Providers.)`,
+                    );
+                },
+            },
+            isMock: false,
+            llmAvailable: true,
+        });
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "How many casual leave days am I entitled to?" },
+        });
+        expect(result.assistantMessage.content).toContain(HF_BILLING_NOTICE);
+        expect(result.assistantMessage.content.toLowerCase()).toMatch(/casual leave/);
+        expect(result.citations.length).toBeGreaterThan(0);
+    });
+
+    it("can answer with the extractive provider from indexed chunks", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        setAiProvidersForTests({
+            embedding: createMockEmbeddingProvider(),
+            llm: createExtractiveLlmProvider(),
+            isMock: true,
+            llmAvailable: true,
+        });
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "How many casual leave days am I entitled to?" },
+        });
+        expect(result.assistantMessage.content.toLowerCase()).toMatch(/casual leave/);
         expect(result.citations.length).toBeGreaterThan(0);
     });
 });

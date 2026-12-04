@@ -1,20 +1,21 @@
 import "server-only";
-import { serverEnv } from "@/data/env/server";
+import { createExtractiveLlmProvider } from "./extractive";
+import { createGroqLlmProvider, DEFAULT_GROQ_MODEL } from "./groq";
 import { createHuggingfaceEmbeddingProvider, createHuggingfaceLlmProvider } from "./huggingface";
 import { createMockEmbeddingProvider, createMockLlmProvider } from "./mock";
-import type { AiProviders } from "./types";
-import { createUnavailableLlmProvider } from "./unavailable";
+import type { AiProviders, LlmProvider } from "./types";
+import {
+    createUnavailableLlmProvider,
+    HF_BILLING_NOTICE,
+    isLlmBillingError,
+} from "./unavailable";
 
-const DEFAULT_LLM_MODEL = "HuggingFaceH4/zephyr-7b-beta";
+const DEFAULT_HF_LLM_MODEL = "HuggingFaceH4/zephyr-7b-beta";
 
-/** Accepts HF_API_TOKEN plus common Hugging Face CLI aliases. */
-function readToken(): string | undefined {
-    const candidates = [
-        serverEnv.HF_API_TOKEN,
-        process.env.HF_API_TOKEN,
-        process.env.HUGGINGFACE_HUB_TOKEN,
-        process.env.HF_TOKEN,
-    ];
+function readHfToken(): string | undefined {
+    // Prefer process.env so Next.js .env.local works and Vitest can import this module
+    // without requiring full serverEnv validation at load time.
+    const candidates = [process.env.HF_API_TOKEN, process.env.HUGGINGFACE_HUB_TOKEN, process.env.HF_TOKEN];
     for (const value of candidates) {
         const token = value?.trim();
         if (token) return token;
@@ -22,26 +23,57 @@ function readToken(): string | undefined {
     return undefined;
 }
 
-function readEmbeddingModel(): string {
-    return serverEnv.EMBEDDING_MODEL?.trim() || process.env.EMBEDDING_MODEL?.trim() || "sentence-transformers/all-MiniLM-L6-v2";
+function readGroqToken(): string | undefined {
+    const token = process.env.GROQ_API_KEY?.trim();
+    return token || undefined;
 }
 
-function readLlmModel(): string {
-    return serverEnv.LLM_MODEL?.trim() || process.env.LLM_MODEL?.trim() || DEFAULT_LLM_MODEL;
+function readEmbeddingModel(): string {
+    return process.env.EMBEDDING_MODEL?.trim() || "sentence-transformers/all-MiniLM-L6-v2";
+}
+
+function readLlmModel(provider: string): string {
+    const configured = process.env.LLM_MODEL?.trim();
+    if (configured) return configured;
+    return provider === "groq" ? DEFAULT_GROQ_MODEL : DEFAULT_HF_LLM_MODEL;
+}
+
+function readProviderName(): "huggingface" | "groq" | "extractive" {
+    const value = (process.env.LLM_PROVIDER ?? "huggingface").trim().toLowerCase();
+    if (value === "groq" || value === "extractive" || value === "huggingface") return value;
+    return "huggingface";
+}
+
+function withExtractiveBillingFallback(primary: LlmProvider): LlmProvider {
+    const extractive = createExtractiveLlmProvider({ notice: HF_BILLING_NOTICE });
+    return {
+        name: `${primary.name}+extractive-fallback`,
+        async complete(messages) {
+            try {
+                return await primary.complete(messages);
+            } catch (error) {
+                if (isLlmBillingError(error)) {
+                    return extractive.complete(messages);
+                }
+                throw error;
+            }
+        },
+    };
 }
 
 /**
  * Factory for embeddings + LLM.
- * - With HF_API_TOKEN: live Hugging Face embeddings and chat.
- * - Without token: deterministic mock embeddings (indexing still works) + unavailable LLM
- *   so ask cannot silently return stub “grounded” answers.
- * - NODE_ENV=test default still uses mock LLM for unit tests that do not inject providers;
- *   ask tests that need live/unavailable behaviour call `setAiProvidersForTests`.
+ * - huggingface (+ HF token): HF chat, with extractive fallback on 402 billing errors
+ * - groq (+ GROQ_API_KEY): free-tier generative chat (embeddings still mock/HF)
+ * - extractive: answer only from retrieved policy text (no cloud LLM)
+ * - no keys: mock embeddings + unavailable LLM (clear config message)
  */
 export function createAiProviders(): AiProviders {
-    const token = readToken();
+    const provider = readProviderName();
+    const hfToken = readHfToken();
+    const groqToken = readGroqToken();
 
-    if (process.env.NODE_ENV === "test" && !token) {
+    if (process.env.NODE_ENV === "test" && !hfToken && !groqToken && provider !== "extractive") {
         return {
             embedding: createMockEmbeddingProvider(),
             llm: createMockLlmProvider(),
@@ -50,24 +82,68 @@ export function createAiProviders(): AiProviders {
         };
     }
 
-    if (!token) {
+    const embedding = hfToken
+        ? createHuggingfaceEmbeddingProvider({
+              token: hfToken,
+              embeddingModel: readEmbeddingModel(),
+              llmModel: readLlmModel("huggingface"),
+          })
+        : createMockEmbeddingProvider();
+
+    if (provider === "extractive") {
         return {
-            embedding: createMockEmbeddingProvider(),
+            embedding,
+            llm: createExtractiveLlmProvider(),
+            isMock: !hfToken,
+            llmAvailable: true,
+        };
+    }
+
+    if (provider === "groq") {
+        if (!groqToken) {
+            return {
+                embedding,
+                llm: createUnavailableLlmProvider(),
+                isMock: !hfToken,
+                llmAvailable: false,
+            };
+        }
+        return {
+            embedding,
+            llm: createGroqLlmProvider({ token: groqToken, model: readLlmModel("groq") }),
+            isMock: !hfToken,
+            llmAvailable: true,
+        };
+    }
+
+    // Default: huggingface
+    if (!hfToken) {
+        // Prefer Groq automatically when only GROQ_API_KEY is present.
+        if (groqToken) {
+            return {
+                embedding,
+                llm: createGroqLlmProvider({ token: groqToken, model: readLlmModel("groq") }),
+                isMock: true,
+                llmAvailable: true,
+            };
+        }
+        return {
+            embedding,
             llm: createUnavailableLlmProvider(),
             isMock: true,
             llmAvailable: false,
         };
     }
 
-    const config = {
-        token,
-        embeddingModel: readEmbeddingModel(),
-        llmModel: readLlmModel(),
-    };
-
     return {
-        embedding: createHuggingfaceEmbeddingProvider(config),
-        llm: createHuggingfaceLlmProvider(config),
+        embedding,
+        llm: withExtractiveBillingFallback(
+            createHuggingfaceLlmProvider({
+                token: hfToken,
+                embeddingModel: readEmbeddingModel(),
+                llmModel: readLlmModel("huggingface"),
+            }),
+        ),
         isMock: false,
         llmAvailable: true,
     };

@@ -10,9 +10,11 @@ const serverEnvSchema = z.object({
     STORAGE_DIR: z.string().min(1).default("./storage"),
     /** Reverse-geocoding endpoint (Nominatim-compatible) used to turn a punch position into a city and state. */
     REVERSE_GEOCODE_URL: z.url().default("https://nominatim.openstreetmap.org/reverse"),
-    LLM_PROVIDER: z.enum(["huggingface"]).default("huggingface"),
+    LLM_PROVIDER: z.enum(["huggingface", "groq", "extractive"]).default("huggingface"),
     LLM_MODEL: z.string().min(1).optional(),
     HF_API_TOKEN: z.string().min(1).optional(),
+    /** Free-tier generative chat alternative when HF Inference Providers require credits. */
+    GROQ_API_KEY: z.string().min(1).optional(),
     EMBEDDING_MODEL: z.string().min(1).default("sentence-transformers/all-MiniLM-L6-v2"),
 });
 

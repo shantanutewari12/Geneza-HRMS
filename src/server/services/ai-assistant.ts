@@ -8,9 +8,12 @@ import type { Actor } from "@/server/access-control/actor";
 import { buildAiChitchatReply, isAiChitchatMessage } from "@/server/ai/chitchat";
 import { assembleAiPrompt, citationsFromChunks } from "@/server/ai/prompt";
 import { getAiProviders } from "@/server/ai/providers";
+import { createExtractiveLlmProvider } from "@/server/ai/providers/extractive";
 import {
+    HF_BILLING_NOTICE,
     HF_PROVIDER_FAILED_MESSAGE,
     HF_TOKEN_MISSING_MESSAGE,
+    isLlmBillingError,
 } from "@/server/ai/providers/unavailable";
 import { retrievePolicyChunks } from "@/server/ai/retrieve";
 import { writeAuditLog } from "@/server/database/data-store/audit-logs";
@@ -106,8 +109,11 @@ async function generateGroundedAnswer({
     try {
         return await providers.llm.complete(prompt);
     } catch (error) {
+        // HF Inference Providers often return 402 without prepaid credits — fall back to extractive grounding.
+        if (isLlmBillingError(error)) {
+            return createExtractiveLlmProvider({ notice: HF_BILLING_NOTICE }).complete(prompt);
+        }
         if (error instanceof AppError) {
-            // Prefer the provider's safe message (missing token / HF failure details truncated upstream).
             return error.message || HF_PROVIDER_FAILED_MESSAGE;
         }
         return HF_PROVIDER_FAILED_MESSAGE;

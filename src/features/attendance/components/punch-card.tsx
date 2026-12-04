@@ -2,52 +2,53 @@
 
 import { CloudOffIcon, Loader2Icon, LogInIcon, LogOutIcon, MapPinIcon, MapPinOffIcon } from "lucide-react";
 import { DataWrapper } from "@/components/layout/data-wrapper";
-import { UserAvatar } from "@/components/layout/user-avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { DayStatusBadge } from "@/features/attendance/components/day-status";
-import { PunchLocation, type PunchLocationView } from "@/features/attendance/components/punch-location";
 import { ATTENDANCE_POLICY, PUNCH_KIND_LABELS, type PunchKind } from "@/features/attendance/constants";
 import { useGetPlace, useGetToday } from "@/features/attendance/hooks/use-attendance";
 import type { LocationPermission, SharedLocation } from "@/features/attendance/hooks/use-location-access";
 import { usePunch } from "@/features/attendance/hooks/use-punch";
-import type { PunchLocation as PunchLocationInput } from "@/features/attendance/schemas";
-import { workedMinutesOf } from "@/features/attendance/utils/attendance-rules";
-import { arrivalHint, greetingFor, welcomeLine } from "@/features/attendance/utils/clock-card";
+import { formatMinutes, workedMinutesOf } from "@/features/attendance/utils/attendance-rules";
 import { istInstant } from "@/features/attendance/utils/ist";
 import { formatPlace } from "@/features/attendance/utils/place";
-import { buildTimeline } from "@/features/attendance/utils/timeline";
+import { shiftProgressPercent } from "@/features/attendance/utils/shift-progress";
 import { formatClockParts, formatDateKey, formatTime12 } from "@/lib/date";
 import { useNow } from "@/lib/hooks/use-now";
 import { cn } from "@/lib/utils";
 
-/** A punch waiting on this device has no place name yet; the server names it when it syncs. */
-const queuedLocation = (location: PunchLocationInput | undefined): PunchLocationView | null =>
-    location ? { status: location.status, city: null, state: null, country: null, accuracyM: null } : null;
+type StatusChip = { label: string; working?: boolean };
 
-const formatWorked = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-const clockHours = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+function statusChipOf({
+    clockedIn,
+    dayComplete,
+    day,
+}: {
+    clockedIn: boolean;
+    dayComplete: boolean;
+    day: { status: string; holidayName: string | null; leaveName: string | null };
+}): StatusChip {
+    if (clockedIn) return { label: "Working", working: true };
+    if (dayComplete) return { label: "Day complete" };
+    if (day.status === "WEEKEND") return { label: "Weekly off" };
+    if (day.status === "HOLIDAY") return { label: day.holidayName ?? "Holiday" };
+    if (day.status === "ON_LEAVE") return { label: day.leaveName ?? "On leave" };
+    return { label: "Not clocked in" };
+}
 
 /**
- * Today's attendance: greeting, the live clock (or the hours logged so far), the day at a glance, one big
- * clock in / clock out button and the city the punch will be recorded from.
+ * Today's attendance clock card: live time, shift progress, one clock in / out action, and the day at a glance.
  */
-export function PunchCard({ name }: { name: string }) {
+export function PunchCard() {
     const today = useGetToday();
     const { queued, pending, stage, online, submit, rejected, dismissRejected, location } = usePunch();
     const place = useGetPlace(location.live?.location ?? null);
     const now = useNow(1000);
     const data = today.data;
-    const firstName = name.trim().split(/\s+/)[0] ?? name;
 
     const serverPunches = (data?.punches ?? []).map((punch) => ({
         id: punch.id,
         kind: punch.kind,
         at: new Date(punch.punchedAt),
         queued: false,
-        needsReview: punch.needsReview,
-        location: punch.location as PunchLocationView | null,
     }));
     // Punches still on this device count towards what the employee sees, so the screen matches reality offline.
     const queuedPunches = queued
@@ -56,8 +57,6 @@ export function PunchCard({ name }: { name: string }) {
             kind: punch.kind,
             at: new Date(punch.deviceTime),
             queued: true,
-            needsReview: false,
-            location: queuedLocation(punch.location),
         }))
         .sort((a, b) => a.at.getTime() - b.at.getTime());
     const all = [...serverPunches, ...queuedPunches];
@@ -65,155 +64,113 @@ export function PunchCard({ name }: { name: string }) {
     const lastQueued = queuedPunches.at(-1);
     const nextKind: PunchKind = lastQueued ? (lastQueued.kind === "IN" ? "OUT" : "IN") : (data?.nextKind ?? "IN");
     const clockedIn = nextKind === "OUT";
+    const hasCompletedOut = all.some((punch) => punch.kind === "OUT");
+    // When the app still allows another IN after an OUT, show Clock in — not the disabled day-complete state.
+    const dayComplete = Boolean(data && !clockedIn && hasCompletedOut && !data.canPunch);
     const firstIn = all.find((punch) => punch.kind === "IN")?.at ?? null;
     const lastOut = all.findLast((punch) => punch.kind === "OUT")?.at ?? null;
     const worked = workedMinutesOf(all, now);
 
     const clock = now ? formatClockParts(now) : null;
-    const timeline = data ? buildTimeline({ date: data.date, punches: all, now, isToday: true }) : null;
-    const offDay = data?.day.status === "HOLIDAY" || data?.day.status === "WEEKEND" || data?.day.status === "ON_LEAVE";
-    const hint = now && !clockedIn && all.length === 0 && !offDay ? arrivalHint(now) : null;
+    const shiftStartLabel = data
+        ? formatTime12(istInstant(data.date, ATTENDANCE_POLICY.shiftStart))
+        : formatTime12(istInstant("2000-01-01", ATTENDANCE_POLICY.shiftStart));
+    const shiftEndLabel = data
+        ? formatTime12(istInstant(data.date, ATTENDANCE_POLICY.shiftEnd))
+        : formatTime12(istInstant("2000-01-01", ATTENDANCE_POLICY.shiftEnd));
+    const progress =
+        data && now ? shiftProgressPercent(now, data.date) : 0;
+    const chip = data
+        ? statusChipOf({ clockedIn, dayComplete, day: data.day })
+        : { label: "Not clocked in" as const };
 
-    const buttonLabel =
-        stage === "locating" ? "Getting your location…" : stage === "saving" ? "Saving…" : PUNCH_KIND_LABELS[nextKind];
+    const busyLabel =
+        stage === "locating" ? "Getting your location…" : stage === "saving" ? "Saving…" : null;
+    const canAct = Boolean(data?.canPunch) && !dayComplete && !pending;
 
     return (
-        <Card>
-            <CardContent className="space-y-5">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <h2 className="text-xl leading-tight font-semibold tracking-tight">
-                            {now ? greetingFor(now) : "Hello"}, {firstName}.
-                        </h2>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
-                            {data ? welcomeLine({ clockedIn, hasPunches: all.length > 0 }) : "\u00a0"}
-                        </p>
-                    </div>
-                    <UserAvatar name={name} size="lg" />
-                </div>
-
-                <DataWrapper
-                    isLoading={today.isLoading}
-                    isError={today.isError}
-                    error={today.error}
-                    onRetry={() => void today.refetch()}
-                >
-                    {data && timeline ? (
-                        <div className="space-y-5">
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    {clockedIn ? "Logged hours" : formatDateKey(data.date, "EEE, dd MMM")}
-                                </p>
-
-                                {clockedIn ? (
-                                    <>
-                                        <p className="flex items-baseline gap-2 tabular-nums" aria-live="off">
-                                            <span className="text-5xl font-semibold tracking-tight text-emerald-500">
-                                                {clockHours(worked)}
-                                            </span>
-                                            <span className="text-lg font-medium text-muted-foreground">HRS</span>
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            Since first in at {firstIn ? formatTime12(firstIn) : "—"}
-                                        </p>
-                                    </>
-                                ) : (
-                                    <>
-                                        <p className="flex items-baseline gap-1.5 tabular-nums" aria-live="off">
-                                            <span className="text-5xl font-semibold tracking-tight">
-                                                {clock ? clock.time : "--:--"}
-                                            </span>
-                                            <span className="text-xl font-medium text-muted-foreground">
-                                                {clock?.period ?? ""}
-                                            </span>
-                                        </p>
-                                        {hint ? (
-                                            <p
-                                                className={cn(
-                                                    "text-sm font-medium",
-                                                    hint.tone === "ok"
-                                                        ? "text-emerald-600 dark:text-emerald-400"
-                                                        : "text-amber-600 dark:text-amber-400",
-                                                )}
-                                            >
-                                                {hint.text}
-                                            </p>
-                                        ) : (
-                                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                                <DayStatusBadge status={data.day.status} />
-                                                {offDay ? (
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {data.day.holidayName ?? data.day.leaveName ?? "Weekly off"}
-                                                    </span>
-                                                ) : data.day.firstIn ? (
-                                                    <span
-                                                        className={cn(
-                                                            "text-sm",
-                                                            data.day.late
-                                                                ? "text-amber-600 dark:text-amber-400"
-                                                                : "text-emerald-600 dark:text-emerald-400",
-                                                        )}
-                                                    >
-                                                        {data.day.late ? "Arrived late" : "Arrived on time"}
-                                                    </span>
-                                                ) : null}
-                                            </div>
-                                        )}
-                                    </>
+        <div className="rounded-[14px] border border-border bg-card p-5 text-card-foreground">
+            <DataWrapper
+                isLoading={today.isLoading}
+                isError={today.isError}
+                error={today.error}
+                onRetry={() => void today.refetch()}
+            >
+                {data ? (
+                    <div className="flex flex-col gap-5">
+                        <div className="flex items-center justify-between gap-3">
+                            <span
+                                className={cn(
+                                    "inline-flex items-center gap-1.5 rounded-md bg-[#f1f3f6] px-2.5 py-1 text-xs font-medium text-muted-foreground dark:bg-[#131c2e]",
                                 )}
-                            </div>
+                            >
+                                {chip.working ? (
+                                    <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+                                ) : null}
+                                {chip.label}
+                            </span>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                Shift {shiftStartLabel} – {shiftEndLabel}
+                            </span>
+                        </div>
 
-                            <div>
+                        <div className="space-y-1">
+                            <p className="flex items-baseline gap-1.5 tabular-nums" aria-live="off">
+                                <span className="text-5xl font-semibold tracking-tight sm:text-6xl">
+                                    {clock ? clock.time : "--:--"}
+                                </span>
+                                <span className="text-lg font-medium text-muted-foreground sm:text-xl">
+                                    {clock?.period ?? ""}
+                                </span>
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                                {formatDateKey(data.date, "EEEE, dd MMM yyyy")}
+                            </p>
+                        </div>
+
+                        <div>
+                            <div
+                                role="img"
+                                aria-label={`Shift progress ${Math.round(progress)} percent`}
+                                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                            >
                                 <div
-                                    role="img"
-                                    aria-label={`Your day from 7 AM to 9 PM. ${formatWorked(worked)} logged so far.`}
-                                    className="relative h-2.5 overflow-hidden rounded-full bg-muted"
-                                >
-                                    <div
-                                        className="absolute inset-y-0 bg-primary/15"
-                                        style={{ left: `${timeline.shift.left}%`, width: `${timeline.shift.width}%` }}
-                                    />
-                                    {timeline.worked.map((bar, index) => (
-                                        <div
-                                            key={`${bar.left}-${index}`}
-                                            className="absolute inset-y-0 bg-emerald-500"
-                                            style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
-                                        />
-                                    ))}
-                                    {timeline.nowMarker !== null ? (
-                                        <div
-                                            className="absolute inset-y-0 w-0.5 bg-foreground/60"
-                                            style={{ left: `${timeline.nowMarker}%` }}
-                                        />
-                                    ) : null}
-                                </div>
-                                <div className="relative mt-1.5 h-3.5 text-[10px] text-muted-foreground" aria-hidden>
-                                    {timeline.ticks.map((tick) => (
-                                        <span
-                                            key={tick.label}
-                                            className="absolute -translate-x-1/2 whitespace-nowrap"
-                                            style={{ left: `${tick.left}%` }}
-                                        >
-                                            {tick.label}
-                                        </span>
-                                    ))}
-                                </div>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Shift {formatTime12(istInstant(data.date, ATTENDANCE_POLICY.shiftStart))} –{" "}
-                                    {formatTime12(istInstant(data.date, ATTENDANCE_POLICY.shiftEnd))}
-                                </p>
+                                    className={cn(
+                                        "h-full rounded-full transition-[width]",
+                                        clockedIn || dayComplete
+                                            ? "bg-emerald-500"
+                                            : progress > 0
+                                              ? "bg-muted-foreground/25"
+                                              : "bg-transparent",
+                                    )}
+                                    style={{ width: `${progress}%` }}
+                                />
                             </div>
+                            <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular-nums">
+                                <span>{shiftStartLabel}</span>
+                                <span>{shiftEndLabel}</span>
+                            </div>
+                        </div>
 
-                            <div className="space-y-3">
+                        <div className="space-y-3">
+                            {dayComplete ? (
+                                <Button
+                                    size="lg"
+                                    disabled
+                                    className="h-[52px] w-full rounded-[12px] bg-muted text-base font-semibold text-muted-foreground"
+                                >
+                                    Clocked out for today
+                                </Button>
+                            ) : (
                                 <Button
                                     size="lg"
                                     className={cn(
-                                        "h-14 w-full rounded-xl text-base font-semibold text-white shadow-md transition-colors",
+                                        "h-[52px] w-full rounded-[12px] text-base font-semibold shadow-none",
                                         clockedIn
-                                            ? "bg-orange-500 shadow-orange-500/25 hover:bg-orange-600"
-                                            : "bg-emerald-500 shadow-emerald-500/25 hover:bg-emerald-600",
+                                            ? "bg-[#b42318] text-white hover:bg-[#b42318]/90 dark:bg-[#f87171] dark:text-[#1c0607] dark:hover:bg-[#f87171]/90"
+                                            : "bg-emerald-500 text-emerald-950 hover:bg-emerald-500/90 dark:text-[#03140d]",
                                     )}
-                                    disabled={pending || !data.canPunch}
+                                    disabled={!canAct}
                                     onClick={() => void submit(nextKind)}
                                 >
                                     {pending ? (
@@ -223,106 +180,67 @@ export function PunchCard({ name }: { name: string }) {
                                     ) : (
                                         <LogInIcon aria-hidden />
                                     )}
-                                    {buttonLabel}
+                                    {busyLabel ?? PUNCH_KIND_LABELS[nextKind]}
                                 </Button>
+                            )}
 
-                                <LocationLine
-                                    permission={location.permission}
-                                    live={location.live?.location ?? null}
-                                    failed={location.lookupFailed}
-                                    placeName={formatPlace(place.data?.place)}
-                                    placeLoading={place.isLoading}
-                                    busy={pending}
-                                    onEnable={() => void location.request()}
-                                />
-                            </div>
-
-                            {!online || queued.length > 0 ? (
-                                <p
-                                    role="status"
-                                    className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
-                                >
-                                    <CloudOffIcon className="size-4 shrink-0" aria-hidden />
-                                    {online
-                                        ? `${queued.length} punch${queued.length === 1 ? "" : "es"} waiting to sync.`
-                                        : "You are offline. Punches are saved on this device and sent when you reconnect."}
-                                </p>
-                            ) : null}
-
-                            {rejected.length > 0 ? (
-                                <div
-                                    role="alert"
-                                    className="space-y-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                >
-                                    {rejected.map((item, index) => (
-                                        <p key={`${item.deviceTime}-${index}`}>
-                                            Your {PUNCH_KIND_LABELS[item.kind].toLowerCase()} at{" "}
-                                            {formatTime12(new Date(item.deviceTime))} was not recorded: {item.message}{" "}
-                                            You can ask HR to fix the day with a correction request.
-                                        </p>
-                                    ))}
-                                    <Button type="button" size="sm" variant="outline" onClick={dismissRejected}>
-                                        Dismiss
-                                    </Button>
-                                </div>
-                            ) : null}
-
-                            <dl className="grid grid-cols-3 divide-x rounded-xl bg-muted/40 py-3 text-center">
-                                <Stat label="First in" value={firstIn ? formatTime12(firstIn) : "—"} />
-                                <Stat label="Last out" value={lastOut ? formatTime12(lastOut) : "—"} />
-                                <Stat label="Worked" value={formatWorked(worked)} />
-                            </dl>
-
-                            {all.length > 0 ? (
-                                <ol className="space-y-2.5 text-sm">
-                                    {all.map((punch) => (
-                                        <li key={punch.id} className="flex items-start gap-3">
-                                            <span
-                                                className={cn(
-                                                    "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
-                                                    punch.kind === "IN"
-                                                        ? "bg-emerald-500/10 text-emerald-600"
-                                                        : "bg-orange-500/10 text-orange-500",
-                                                )}
-                                            >
-                                                {punch.kind === "IN" ? (
-                                                    <LogInIcon className="size-3.5" aria-hidden />
-                                                ) : (
-                                                    <LogOutIcon className="size-3.5" aria-hidden />
-                                                )}
-                                            </span>
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="font-medium">{PUNCH_KIND_LABELS[punch.kind]}</span>
-                                                    <span className="tabular-nums">{formatTime12(punch.at)}</span>
-                                                </div>
-                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <PunchLocation location={punch.location} />
-                                                    {punch.queued ? (
-                                                        <Badge variant="outline">Waiting to sync</Badge>
-                                                    ) : null}
-                                                    {punch.needsReview ? (
-                                                        <Badge variant="outline">HR will review</Badge>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ol>
-                            ) : null}
+                            <LocationLine
+                                permission={location.permission}
+                                live={location.live?.location ?? null}
+                                failed={location.lookupFailed}
+                                placeName={formatPlace(place.data?.place)}
+                                placeLoading={place.isLoading}
+                                busy={pending}
+                                onEnable={() => void location.request()}
+                            />
                         </div>
-                    ) : null}
-                </DataWrapper>
-            </CardContent>
-        </Card>
+
+                        {!online || queued.length > 0 ? (
+                            <p
+                                role="status"
+                                className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400"
+                            >
+                                <CloudOffIcon className="size-3.5 shrink-0" aria-hidden />
+                                {online
+                                    ? `${queued.length} punch${queued.length === 1 ? "" : "es"} waiting to sync.`
+                                    : "Offline — punches sync when you reconnect."}
+                            </p>
+                        ) : null}
+
+                        {rejected.length > 0 ? (
+                            <div
+                                role="alert"
+                                className="space-y-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                            >
+                                {rejected.map((item, index) => (
+                                    <p key={`${item.deviceTime}-${index}`}>
+                                        {PUNCH_KIND_LABELS[item.kind]} at {formatTime12(new Date(item.deviceTime))}{" "}
+                                        not recorded: {item.message}
+                                    </p>
+                                ))}
+                                <Button type="button" size="sm" variant="outline" onClick={dismissRejected}>
+                                    Dismiss
+                                </Button>
+                            </div>
+                        ) : null}
+
+                        <dl className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
+                            <Stat label="First in" value={firstIn ? formatTime12(firstIn) : "—"} />
+                            <Stat label="Last out" value={lastOut ? formatTime12(lastOut) : "—"} />
+                            <Stat label="Worked" value={formatMinutes(worked)} />
+                        </dl>
+                    </div>
+                ) : null}
+            </DataWrapper>
+        </div>
     );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
     return (
         <div className="px-1">
-            <dt className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
-            <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+            <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 text-sm font-semibold tabular-nums">{value}</dd>
         </div>
     );
 }
@@ -349,11 +267,8 @@ function LocationLine({
 
     if (permission === "granted" && live) {
         return (
-            <p className={cn(line, "text-foreground")} role="status">
-                <span className="relative flex size-2 shrink-0" aria-hidden>
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                </span>
+            <p className={cn(line, "text-muted-foreground")} role="status">
+                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
                 {placeName ?? (placeLoading ? "Finding your city…" : "Location is on")}
             </p>
         );
