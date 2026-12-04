@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { changePasswordSchema, type ChangePasswordInput } from "@/features/auth/schemas";
 import { unwrapAction } from "@/lib/actions/action-result";
-import { changePasswordAction, logoutAction } from "@/server/actions/auth-actions";
+import { changePasswordAction } from "@/server/actions/auth-actions";
 
 const FIELDS = [
     { name: "currentPassword", label: "Current password", autoComplete: "current-password" },
@@ -19,6 +20,7 @@ const FIELDS = [
 ] as const;
 
 export function ChangePasswordForm() {
+    const router = useRouter();
     const form = useForm<ChangePasswordInput>({
         resolver: zodResolver(changePasswordSchema),
         defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
@@ -26,10 +28,11 @@ export function ChangePasswordForm() {
 
     const mutation = useMutation({
         mutationFn: async (values: ChangePasswordInput) => unwrapAction(await changePasswordAction(values)),
-        onSuccess: async () => {
+        onSuccess: () => {
+            // Password change bumps tokenVersion, so the current session is no longer valid on the next request.
             toast.success("Password changed. Please sign in again.");
-            // Changing the password revokes every session, so sign out and return to the login page.
-            await logoutAction();
+            router.replace("/login");
+            router.refresh();
         },
         onError: (error) => toast.error(error.message),
     });
