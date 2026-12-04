@@ -15,9 +15,17 @@ function estimateTokens(text: string) {
 }
 
 function detectHeading(block: string): string | null {
-    const firstLine = block.split("\n").find((line) => line.trim().length > 0)?.trim() ?? "";
+    const firstLine =
+        block
+            .split("\n")
+            .find((line) => line.trim().length > 0)
+            ?.trim() ?? "";
     if (!firstLine) return null;
-    if (/^#{1,6}\s+/.test(firstLine)) return firstLine.replace(/^#{1,6}\s+/, "").trim().slice(0, 160);
+    if (/^#{1,6}\s+/.test(firstLine))
+        return firstLine
+            .replace(/^#{1,6}\s+/, "")
+            .trim()
+            .slice(0, 160);
     if (/^[A-Z][A-Z0-9 /&-]{8,}$/.test(firstLine)) return firstLine.slice(0, 160);
     return null;
 }
@@ -32,11 +40,17 @@ export function chunkPolicyText(
 ): TextChunk[] {
     const target = opts.targetChars ?? CHUNK_TARGET_CHARS;
     const overlap = opts.overlapChars ?? CHUNK_OVERLAP_CHARS;
-    const text = neutralizeInjectionText(rawText).replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const text = neutralizeInjectionText(rawText)
+        .replace(/\r\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
     if (!text) return [];
 
     // Prefer splitting on paragraph boundaries, then window with overlap.
-    const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+    const paragraphs = text
+        .split(/\n{2,}/)
+        .map((part) => part.trim())
+        .filter(Boolean);
     const joined = paragraphs.join("\n\n");
 
     const chunks: TextChunk[] = [];
@@ -60,7 +74,12 @@ export function chunkPolicyText(
             // Keep heading detection from full doc markers for later windows.
             const headingMatch = content.match(HEADING_RE);
             if (headingMatch?.[0]) {
-                const fromMarker = headingMatch[0].replace(/^#{1,6}\s+/, "").split("\n")[0]?.trim().slice(0, 160) ?? null;
+                const fromMarker =
+                    headingMatch[0]
+                        .replace(/^#{1,6}\s+/, "")
+                        .split("\n")[0]
+                        ?.trim()
+                        .slice(0, 160) ?? null;
                 if (fromMarker) {
                     lastHeading = fromMarker;
                     heading = detected ?? fromMarker;

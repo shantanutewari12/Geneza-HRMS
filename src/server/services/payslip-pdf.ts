@@ -125,7 +125,7 @@ function cellText(
  * Builds a Geneza-format payslip PDF matching the sample layout as closely as practical.
  */
 export async function generatePayslipPdf(data: GeneratePayslipPdfInput): Promise<Buffer> {
-    const logoPath = path.resolve(process.cwd(), COMPANY_PAYSLIP_LOGO_PATH);
+    const logoPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), COMPANY_PAYSLIP_LOGO_PATH);
     const hasLogo = existsSync(logoPath);
     const attendance = {
         daysPaid: data.attendance?.daysPaid ?? 30,

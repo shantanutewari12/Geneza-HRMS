@@ -56,7 +56,7 @@ function initials(fullName: string) {
  * Builds a Geneza digital ID card PDF matching the physical sample layout.
  */
 export async function generateIdCardPdf(data: IdCardPdfData): Promise<Buffer> {
-    const logoPath = path.resolve(process.cwd(), COMPANY_ID_CARD_LOGO_PATH);
+    const logoPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), COMPANY_ID_CARD_LOGO_PATH);
     const hasLogo = existsSync(logoPath);
 
     return new Promise((resolve, reject) => {

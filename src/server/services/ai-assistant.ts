@@ -1,12 +1,17 @@
 import "server-only";
 import type { askAiSchema, listConversationsSchema } from "@/features/ai-assistant/schemas";
 import { AI_ASK_RATE_LIMIT, AI_ASK_RATE_WINDOW_MS } from "@/features/ai-assistant/constants";
-import { ForbiddenError, NotFoundError, RateLimitedError } from "@/lib/errors";
+import { AppError, ForbiddenError, NotFoundError, RateLimitedError } from "@/lib/errors";
 import { getTotalPages, normalizePagination } from "@/lib/pagination";
 import { createRateLimiter } from "@/lib/rate-limit";
 import type { Actor } from "@/server/access-control/actor";
+import { buildAiChitchatReply, isAiChitchatMessage } from "@/server/ai/chitchat";
 import { assembleAiPrompt, citationsFromChunks } from "@/server/ai/prompt";
 import { getAiProviders } from "@/server/ai/providers";
+import {
+    HF_PROVIDER_FAILED_MESSAGE,
+    HF_TOKEN_MISSING_MESSAGE,
+} from "@/server/ai/providers/unavailable";
 import { retrievePolicyChunks } from "@/server/ai/retrieve";
 import { writeAuditLog } from "@/server/database/data-store/audit-logs";
 import {
@@ -49,13 +54,7 @@ function toMessageView(row: Awaited<ReturnType<typeof listAiMessages>>[number]) 
     };
 }
 
-export async function listAiConversations({
-    actor,
-    filter,
-}: {
-    actor: Actor;
-    filter: ListConversationsInput;
-}) {
+export async function listAiConversations({ actor, filter }: { actor: Actor; filter: ListConversationsInput }) {
     if (!canAsk(actor)) throw new ForbiddenError("You cannot use the AI assistant.");
     const { page, pageSize, offset } = normalizePagination(filter);
     const { items, total } = await listAiConversationsForUser(actor.userId, { offset, limit: pageSize });
@@ -68,13 +67,7 @@ export async function listAiConversations({
     };
 }
 
-export async function getAiConversationThread({
-    actor,
-    conversationId,
-}: {
-    actor: Actor;
-    conversationId: string;
-}) {
+export async function getAiConversationThread({ actor, conversationId }: { actor: Actor; conversationId: string }) {
     if (!canAsk(actor)) throw new ForbiddenError("You cannot use the AI assistant.");
     const conversation = await findAiConversationById(conversationId);
     if (!conversation || conversation.userId !== actor.userId) {
@@ -85,6 +78,40 @@ export async function getAiConversationThread({
         conversation: toConversationView(conversation),
         messages: messages.map(toMessageView),
     };
+}
+
+async function generateGroundedAnswer({
+    question,
+    chunks,
+    history,
+}: {
+    question: string;
+    chunks: Awaited<ReturnType<typeof retrievePolicyChunks>>;
+    history: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+}): Promise<string> {
+    const providers = getAiProviders();
+
+    if (!providers.llmAvailable) {
+        return HF_TOKEN_MISSING_MESSAGE;
+    }
+
+    if (chunks.length === 0) {
+        return [
+            "I do not have enough indexed HR policy context to answer that question.",
+            "I will not invent company policy. Please ask HR, or ensure the relevant policy document has been uploaded and indexed.",
+        ].join("\n\n");
+    }
+
+    const prompt = assembleAiPrompt({ question, chunks, history });
+    try {
+        return await providers.llm.complete(prompt);
+    } catch (error) {
+        if (error instanceof AppError) {
+            // Prefer the provider's safe message (missing token / HF failure details truncated upstream).
+            return error.message || HF_PROVIDER_FAILED_MESSAGE;
+        }
+        return HF_PROVIDER_FAILED_MESSAGE;
+    }
 }
 
 export async function askAiAssistant({ actor, input }: { actor: Actor; input: AskInput }) {
@@ -115,28 +142,26 @@ export async function askAiAssistant({ actor, input }: { actor: Actor; input: As
         content: input.question.trim(),
     });
 
-    const chunks = await retrievePolicyChunks({ question: input.question });
     const providers = getAiProviders();
-    const prompt = assembleAiPrompt({
-        question: input.question,
-        chunks,
-        history: prior.map((message) => ({ role: message.role, content: message.content })),
-    });
-
+    const question = input.question.trim();
     let answer: string;
-    if (chunks.length === 0) {
-        answer = [
-            providers.isMock ? "[Stub AI — no Hugging Face token configured]" : null,
-            "I do not have enough indexed HR policy context to answer that question.",
-            "I will not invent company policy. Please ask HR, or ensure the relevant policy document has been uploaded and indexed.",
-        ]
-            .filter(Boolean)
-            .join("\n\n");
+    let citations: ReturnType<typeof citationsFromChunks> = [];
+
+    if (isAiChitchatMessage(question)) {
+        answer = buildAiChitchatReply(question);
     } else {
-        answer = await providers.llm.complete(prompt);
+        const chunks = await retrievePolicyChunks({ question });
+        answer = await generateGroundedAnswer({
+            question,
+            chunks,
+            history: prior.map((message) => ({ role: message.role, content: message.content })),
+        });
+        // Citations only when live LLM path ran with retrieved context (not chitchat / missing token).
+        if (chunks.length > 0 && providers.llmAvailable) {
+            citations = citationsFromChunks(chunks);
+        }
     }
 
-    const citations = chunks.length > 0 ? citationsFromChunks(chunks) : [];
     const assistantMessage = await insertAiMessage({
         conversationId: conversation.id,
         role: "assistant",
@@ -151,9 +176,11 @@ export async function askAiAssistant({ actor, input }: { actor: Actor; input: As
         entityType: "ai_conversation",
         entityId: conversation.id,
         after: {
-            questionPreview: input.question.slice(0, 120),
+            questionPreview: question.slice(0, 120),
             citationCount: citations.length,
             mock: providers.isMock,
+            llmAvailable: providers.llmAvailable,
+            chitchat: isAiChitchatMessage(question),
         },
     });
 
@@ -163,5 +190,6 @@ export async function askAiAssistant({ actor, input }: { actor: Actor; input: As
         assistantMessage: toMessageView(assistantMessage),
         citations,
         isMock: providers.isMock,
+        llmAvailable: providers.llmAvailable,
     };
 }

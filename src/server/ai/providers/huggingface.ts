@@ -1,8 +1,10 @@
 import "server-only";
 import { AppError } from "@/lib/errors";
+import { HF_PROVIDER_FAILED_MESSAGE } from "@/server/ai/providers/unavailable";
 import type { ChatMessage, EmbeddingProvider, LlmProvider } from "./types";
 
-const HF_ROUTER = "https://router.huggingface.co/hf-inference";
+const HF_INFERENCE = "https://router.huggingface.co/hf-inference";
+const HF_CHAT = "https://router.huggingface.co/v1/chat/completions";
 
 type HfConfig = {
     token: string;
@@ -10,25 +12,46 @@ type HfConfig = {
     llmModel: string;
 };
 
-async function hfPost(path: string, token: string, body: unknown): Promise<unknown> {
-    const response = await fetch(`${HF_ROUTER}${path}`, {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-        },
-        body: JSON.stringify(body),
-    });
+async function readErrorDetail(response: Response): Promise<string> {
+    const detail = await response.text().catch(() => "");
+    return detail.replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+async function hfJson(url: string, token: string, body: unknown): Promise<unknown> {
+    let response: Response;
+    try {
+        response = await fetch(url, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(body),
+        });
+    } catch {
+        throw new AppError("INTERNAL", HF_PROVIDER_FAILED_MESSAGE);
+    }
 
     if (!response.ok) {
-        const detail = await response.text().catch(() => "");
+        const detail = await readErrorDetail(response);
+        const hint =
+            response.status === 401 || response.status === 403
+                ? " Invalid or unauthorized HF_API_TOKEN."
+                : response.status === 404
+                  ? " Check LLM_MODEL / EMBEDDING_MODEL."
+                  : "";
         throw new AppError(
             "INTERNAL",
-            `Hugging Face request failed (${response.status}). ${detail.slice(0, 200)}`.trim(),
+            `${HF_PROVIDER_FAILED_MESSAGE}${hint}${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`,
         );
     }
-    return response.json();
+
+    try {
+        return await response.json();
+    } catch {
+        throw new AppError("INTERNAL", HF_PROVIDER_FAILED_MESSAGE);
+    }
 }
 
 function flattenEmbedding(payload: unknown): number[] {
@@ -47,9 +70,8 @@ export function createHuggingfaceEmbeddingProvider(config: HfConfig): EmbeddingP
         name: "huggingface",
         async embed(texts: string[]) {
             const results: number[][] = [];
-            // Feature-extraction endpoint accepts one input at a time for most models.
             for (const text of texts) {
-                const payload = await hfPost(`/models/${config.embeddingModel}`, config.token, {
+                const payload = await hfJson(`${HF_INFERENCE}/models/${config.embeddingModel}`, config.token, {
                     inputs: text,
                     options: { wait_for_model: true },
                 });
@@ -75,33 +97,37 @@ function extractGeneratedText(payload: unknown): string {
             if (choice.text) return choice.text.trim();
         }
     }
-    throw new AppError("INTERNAL", "Unexpected chat response from Hugging Face.");
+    throw new AppError("INTERNAL", HF_PROVIDER_FAILED_MESSAGE);
 }
 
 export function createHuggingfaceLlmProvider(config: HfConfig): LlmProvider {
     return {
         name: "huggingface",
         async complete(messages: ChatMessage[]) {
-            // Prefer OpenAI-compatible chat when the model supports it; fall back to text-generation.
+            // OpenAI-compatible chat on the HF router (preferred).
             try {
-                const chatPayload = await hfPost(`/models/${config.llmModel}/v1/chat/completions`, config.token, {
+                const chatPayload = await hfJson(HF_CHAT, config.token, {
                     model: config.llmModel,
                     messages,
                     max_tokens: 800,
                     temperature: 0.2,
                 });
-                return extractGeneratedText(chatPayload);
-            } catch {
-                const prompt = messages
-                    .map((message) => `${message.role.toUpperCase()}:\n${message.content}`)
-                    .join("\n\n");
-                const payload = await hfPost(`/models/${config.llmModel}`, config.token, {
-                    inputs: prompt,
-                    parameters: { max_new_tokens: 800, temperature: 0.2, return_full_text: false },
-                    options: { wait_for_model: true },
-                });
-                return extractGeneratedText(payload);
+                const text = extractGeneratedText(chatPayload);
+                if (text) return text;
+            } catch (error) {
+                if (!(error instanceof AppError)) throw error;
+                // Fall through to classic text-generation for models that are not chat-routed.
             }
+
+            const prompt = messages.map((message) => `${message.role.toUpperCase()}:\n${message.content}`).join("\n\n");
+            const payload = await hfJson(`${HF_INFERENCE}/models/${config.llmModel}`, config.token, {
+                inputs: prompt,
+                parameters: { max_new_tokens: 800, temperature: 0.2, return_full_text: false },
+                options: { wait_for_model: true },
+            });
+            const text = extractGeneratedText(payload);
+            if (!text) throw new AppError("INTERNAL", HF_PROVIDER_FAILED_MESSAGE);
+            return text;
         },
     };
 }

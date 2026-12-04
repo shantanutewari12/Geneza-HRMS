@@ -30,6 +30,12 @@ export const CHUNK_OVERLAP_CHARS = 100;
 /** Top-k chunks retrieved for each question. */
 export const RETRIEVE_TOP_K = 5;
 
+/**
+ * Minimum cosine similarity for a chunk to be included in LLM context.
+ * Mock hash embeddings score lower than MiniLM; keep this modest for both.
+ */
+export const RETRIEVE_MIN_SCORE = 0.22;
+
 /** Conversation turns kept in the LLM prompt (user+assistant pairs count as messages). */
 export const PROMPT_HISTORY_LIMIT = 10;
 

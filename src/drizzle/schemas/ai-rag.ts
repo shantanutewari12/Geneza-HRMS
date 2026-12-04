@@ -1,14 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-    check,
-    index,
-    integer,
-    jsonb,
-    pgTable,
-    text,
-    timestamp,
-    uuid,
-} from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { aiDocumentStatusEnum, aiMessageRoleEnum } from "./enums";
 import { id, timestamps } from "./shared";
 import { usersTable } from "./users";

@@ -1,5 +1,5 @@
 import "server-only";
-import { RETRIEVE_TOP_K } from "@/features/ai-assistant/constants";
+import { RETRIEVE_MIN_SCORE, RETRIEVE_TOP_K } from "@/features/ai-assistant/constants";
 import { cosineSimilarity } from "@/server/ai/cosine";
 import { embedTexts } from "@/server/ai/embed";
 import { listIndexedPolicyChunks } from "@/server/database/data-store/ai-rag";
@@ -17,16 +17,18 @@ export type RetrievedChunk = {
 
 /**
  * Top-k semantic retrieval over INDEXED policy chunks.
- * Uses JS cosine over jsonb embeddings (works on Postgres + PGlite). When a future
- * pgvector SQL path is wired, it can replace listIndexedPolicyChunks + JS ranking.
+ * Uses JS cosine over jsonb embeddings (works on Postgres + PGlite). Chunks below
+ * `minScore` are dropped so unrelated policies are not stuffed into the prompt.
  */
 export async function retrievePolicyChunks({
     question,
     topK = RETRIEVE_TOP_K,
+    minScore = RETRIEVE_MIN_SCORE,
     embeddingProvider,
 }: {
     question: string;
     topK?: number;
+    minScore?: number;
     embeddingProvider?: EmbeddingProvider;
 }): Promise<RetrievedChunk[]> {
     const [queryVector] = await embedTexts([question], embeddingProvider);
@@ -47,5 +49,11 @@ export async function retrievePolicyChunks({
         }))
         .sort((a, b) => b.score - a.score);
 
-    return scored.slice(0, topK).filter((chunk) => chunk.score > 0);
+    const top = scored.slice(0, topK).filter((chunk) => chunk.score >= minScore);
+    if (top.length === 0) return [];
+
+    // Keep near-peers of the best hit; drop stragglers that barely cleared the floor.
+    const best = top[0]!.score;
+    const relativeFloor = Math.max(minScore, best * 0.72);
+    return top.filter((chunk) => chunk.score >= relativeFloor);
 }

@@ -15,22 +15,22 @@ import { AI_SYSTEM_RULES, assembleAiPrompt } from "@/server/ai/prompt";
 import { mockEmbedText } from "@/server/ai/providers/mock";
 import { setAiProvidersForTests } from "@/server/ai/providers";
 import { createMockEmbeddingProvider, createMockLlmProvider } from "@/server/ai/providers/mock";
+import {
+    createUnavailableLlmProvider,
+    HF_PROVIDER_FAILED_MESSAGE,
+    HF_TOKEN_MISSING_MESSAGE,
+} from "@/server/ai/providers/unavailable";
 import { retrievePolicyChunks } from "@/server/ai/retrieve";
 import { db } from "@/server/database/client";
-import {
-    insertAiPolicyChunks,
-    insertAiPolicyDocument,
-} from "@/server/database/data-store/ai-rag";
+import { insertAiPolicyChunks, insertAiPolicyDocument } from "@/server/database/data-store/ai-rag";
 import { updateEmployeeRow } from "@/server/database/data-store/employees";
 import { askAiAssistant } from "@/server/services/ai-assistant";
-import {
-    listAiPolicyDocumentsForManage,
-    uploadAiPolicyDocument,
-} from "@/server/services/ai-documents";
+import { listAiPolicyDocumentsForManage, uploadAiPolicyDocument } from "@/server/services/ai-documents";
 import { createLocalStorage, setLocalStorageForTests } from "@/server/storage/local-storage";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ChatMessage, LlmProvider } from "@/server/ai/providers/types";
 
 let fx: OrgFixture;
 
@@ -41,6 +41,7 @@ beforeEach(async () => {
         embedding: createMockEmbeddingProvider(),
         llm: createMockLlmProvider(),
         isMock: true,
+        llmAvailable: true,
     });
     const dir = mkdtempSync(path.join(tmpdir(), "hrms-ai-"));
     setLocalStorageForTests(createLocalStorage(dir));
@@ -95,16 +96,25 @@ async function seedIndexedCorpus(uploadedByUserId: string) {
     return doc;
 }
 
+function failingLlmProvider(): LlmProvider {
+    return {
+        name: "failing",
+        async complete(_messages: ChatMessage[]) {
+            throw new Error("upstream boom");
+        },
+    };
+}
+
 describe("chunkPolicyText", () => {
     it("splits long text with overlap", () => {
-        const text = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} about leave entitlements and holidays.`).join(
-            "\n\n",
-        );
+        const text = Array.from(
+            { length: 40 },
+            (_, i) => `Paragraph ${i + 1} about leave entitlements and holidays.`,
+        ).join("\n\n");
         const chunks = chunkPolicyText(text, { targetChars: 200, overlapChars: CHUNK_OVERLAP_CHARS });
         expect(chunks.length).toBeGreaterThan(1);
         const first = chunks[0]!.content;
         const second = chunks[1]!.content;
-        // Overlap: end of first should share content with start of second.
         const tail = first.slice(-Math.min(40, first.length));
         expect(second.includes(tail.slice(0, 20)) || first.includes(second.slice(0, 20))).toBe(true);
     });
@@ -134,9 +144,34 @@ describe("retrievePolicyChunks", () => {
         expect(hits[0]?.content.toLowerCase()).toMatch(/casual leave/);
         expect(hits[0]?.title).toContain("Leave");
     });
+
+    it("drops unrelated queries below the similarity floor", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        await seedIndexedCorpus(hr.user.id);
+
+        const hits = await retrievePolicyChunks({
+            question: "zzzzzyyyyx unrelated quantum flute calibration xyzzy",
+        });
+        expect(hits).toEqual([]);
+    });
 });
 
 describe("askAiAssistant", () => {
+    it("answers greetings without retrieving policy citations", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "hey" },
+        });
+        expect(result.assistantMessage.content).toMatch(/Geneza AI/i);
+        expect(result.citations).toEqual([]);
+        expect(result.assistantMessage.content).not.toMatch(/casual leave/i);
+        expect(result.assistantMessage.content).not.toMatch(/Stub AI/i);
+    });
+
     it("refuses to invent policy when the corpus is empty", async () => {
         const worker = await person({ firstName: "Wes" });
         const result = await askAiAssistant({
@@ -147,7 +182,7 @@ describe("askAiAssistant", () => {
         expect(result.citations).toEqual([]);
     });
 
-    it("returns citation metadata when context exists", async () => {
+    it("returns citation metadata for a relevant policy question", async () => {
         const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
         const worker = await person({ firstName: "Wes" });
         await seedIndexedCorpus(hr.user.id);
@@ -159,7 +194,62 @@ describe("askAiAssistant", () => {
         expect(result.citations.length).toBeGreaterThan(0);
         expect(result.citations[0]?.title).toContain("Leave");
         expect(result.assistantMessage.citations?.length).toBeGreaterThan(0);
-        expect(result.assistantMessage.content).toMatch(/casual leave|stub ai|indexed/i);
+        expect(result.assistantMessage.content).toMatch(/casual leave/i);
+        expect(result.assistantMessage.content).not.toMatch(/Stub AI|HF_API_TOKEN/i);
+    });
+
+    it("refuses irrelevant questions when nothing scores above the retrieval floor", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "zzzzzyyyyx unrelated quantum flute calibration xyzzy" },
+        });
+        expect(result.citations).toEqual([]);
+        expect(result.assistantMessage.content.toLowerCase()).toMatch(/do not have enough|will not invent/);
+    });
+
+    it("shows a clear configuration message when HF_API_TOKEN is missing", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        setAiProvidersForTests({
+            embedding: createMockEmbeddingProvider(),
+            llm: createUnavailableLlmProvider(),
+            isMock: true,
+            llmAvailable: false,
+        });
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "How many casual leave days am I entitled to?" },
+        });
+        expect(result.assistantMessage.content).toBe(HF_TOKEN_MISSING_MESSAGE);
+        expect(result.citations).toEqual([]);
+        expect(result.llmAvailable).toBe(false);
+    });
+
+    it("surfaces a clear error when the model API fails", async () => {
+        const hr = await person({ firstName: "Hera", departmentId: fx.humanResources.id }, ["EMPLOYEE", "HR"]);
+        const worker = await person({ firstName: "Wes" });
+        await seedIndexedCorpus(hr.user.id);
+
+        setAiProvidersForTests({
+            embedding: createMockEmbeddingProvider(),
+            llm: failingLlmProvider(),
+            isMock: false,
+            llmAvailable: true,
+        });
+
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "How many casual leave days am I entitled to?" },
+        });
+        expect(result.assistantMessage.content).toBe(HF_PROVIDER_FAILED_MESSAGE);
+        expect(result.citations.length).toBeGreaterThan(0);
     });
 });
 

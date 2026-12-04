@@ -16,6 +16,11 @@ export type LlmProvider = {
 export type AiProviders = {
     embedding: EmbeddingProvider;
     llm: LlmProvider;
-    /** True when answers are stubbed (no HF token / test). */
+    /**
+     * True when embeddings are the local deterministic mock (no HF token / tests).
+     * Indexing still works; live chat requires `llmAvailable`.
+     */
     isMock: boolean;
+    /** False when HF_API_TOKEN is missing — ask must not invent stub grounded answers. */
+    llmAvailable: boolean;
 };

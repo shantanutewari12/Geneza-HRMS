@@ -9,11 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { AiMessageBubble } from "@/features/ai-assistant/components/ai-message-bubble";
-import {
-    useAiConversationThread,
-    useAiConversations,
-    useAskAi,
-} from "@/features/ai-assistant/hooks/use-ai-assistant";
+import { useAiConversationThread, useAiConversations, useAskAi } from "@/features/ai-assistant/hooks/use-ai-assistant";
 import { cn } from "@/lib/utils";
 
 const askSchema = z.object({
@@ -73,7 +69,7 @@ export function AiChatWidget() {
                     aria-label="Geneza AI assistant"
                     className={cn(
                         "pointer-events-auto flex w-[min(100vw-2rem,24rem)] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl",
-                        "h-[min(36rem,calc(100dvh-6.5rem))] animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200",
+                        "h-[min(36rem,calc(100dvh-6.5rem))] animate-in duration-200 zoom-in-95 fade-in slide-in-from-bottom-2",
                     )}
                 >
                     <header className="flex items-start gap-2 border-b bg-primary px-3 py-3 text-primary-foreground">

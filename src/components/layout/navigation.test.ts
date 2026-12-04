@@ -144,13 +144,7 @@ describe("self-service navigation per role", () => {
     it("shows digital ID, documents, announcements and calendar to every employee (Ask AI is floating, not nav)", () => {
         for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
             expect(visible(role)).toEqual(
-                expect.arrayContaining([
-                    "Digital ID",
-                    "Documents",
-                    "Announcements",
-                    "Calendar",
-                    "Profile requests",
-                ]),
+                expect.arrayContaining(["Digital ID", "Documents", "Announcements", "Calendar", "Profile requests"]),
             );
             expect(visible(role)).not.toContain("Ask AI");
         }

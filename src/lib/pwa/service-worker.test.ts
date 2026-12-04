@@ -103,14 +103,30 @@ describe("service worker", () => {
         expect(cached.some((key) => key.includes("payslips"))).toBe(false);
     });
 
-    it.each(["/api/payslips/123", "/api/auth/session", "/documents/abc/download", "/payroll/payslips?_rsc=1"])(
-        "does not intercept dynamic or private route %s",
-        async (url) => {
-            const sw = loadServiceWorker(networkOk);
-            await sw.dispatch("install");
+    it.each([
+        "/api/payslips/123",
+        "/api/payroll/payslips/abc/download",
+        "/api/documents/abc/download",
+        "/api/id-card/photo/xyz",
+        "/api/auth/session",
+        "/api/health",
+        "/documents/abc/download",
+        "/payroll/payslips?_rsc=1",
+    ])("does not intercept dynamic or private route %s", async (url) => {
+        const sw = loadServiceWorker(networkOk);
+        await sw.dispatch("install");
+        expect(await sw.request({ url })).toBeUndefined();
+    });
+
+    it("never stores private API or document responses in any cache", async () => {
+        const sw = loadServiceWorker(() => Promise.resolve(new Response("secret-bytes")));
+        await sw.dispatch("install");
+        for (const url of ["/api/payroll/payslips/1/download", "/api/documents/2/download", "/api/auth/session"]) {
             expect(await sw.request({ url })).toBeUndefined();
-        },
-    );
+        }
+        const cached = [...sw.stores.values()].flatMap((store) => [...store.keys()]);
+        expect(cached.some((key) => /payslip|document|auth\/session/i.test(key))).toBe(false);
+    });
 
     it("does not intercept non-GET requests (server actions, punches)", async () => {
         const sw = loadServiceWorker(networkOk);

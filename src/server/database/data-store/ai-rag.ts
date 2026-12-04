@@ -26,10 +26,7 @@ export async function insertAiPolicyDocument(values: NewAiPolicyDocument, execut
 }
 
 export async function findAiPolicyDocumentById(documentId: string, executor: Executor = db) {
-    const [row] = await executor
-        .select()
-        .from(aiPolicyDocumentsTable)
-        .where(eq(aiPolicyDocumentsTable.id, documentId));
+    const [row] = await executor.select().from(aiPolicyDocumentsTable).where(eq(aiPolicyDocumentsTable.id, documentId));
     return row ?? null;
 }
 
@@ -113,20 +110,14 @@ export async function listIndexedPolicyChunks(executor: Executor = db): Promise<
     }));
 }
 
-export async function insertAiConversation(
-    values: typeof aiConversationsTable.$inferInsert,
-    executor: Executor = db,
-) {
+export async function insertAiConversation(values: typeof aiConversationsTable.$inferInsert, executor: Executor = db) {
     const [row] = await executor.insert(aiConversationsTable).values(values).returning();
     if (!row) throw new Error("Failed to create the conversation.");
     return row;
 }
 
 export async function findAiConversationById(conversationId: string, executor: Executor = db) {
-    const [row] = await executor
-        .select()
-        .from(aiConversationsTable)
-        .where(eq(aiConversationsTable.id, conversationId));
+    const [row] = await executor.select().from(aiConversationsTable).where(eq(aiConversationsTable.id, conversationId));
     return row ?? null;
 }
 
@@ -178,10 +169,7 @@ export async function insertAiMessage(
     return row;
 }
 
-export async function listAiMessages(
-    conversationId: string,
-    executor: Executor = db,
-): Promise<AiMessageRecord[]> {
+export async function listAiMessages(conversationId: string, executor: Executor = db): Promise<AiMessageRecord[]> {
     return executor
         .select()
         .from(aiMessagesTable)

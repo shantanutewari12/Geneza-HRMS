@@ -20,11 +20,7 @@ function formatContext(chunks: RetrievedChunk[]): string {
     if (chunks.length === 0) return "(none)\nno policy context";
     return chunks
         .map((chunk, index) => {
-            const label = [
-                chunk.title,
-                chunk.heading ? `§ ${chunk.heading}` : null,
-                `chunk ${chunk.chunkIndex}`,
-            ]
+            const label = [chunk.title, chunk.heading ? `§ ${chunk.heading}` : null, `chunk ${chunk.chunkIndex}`]
                 .filter(Boolean)
                 .join(" · ");
             return `[Source ${index + 1}: ${label}]\n${chunk.content}`;
@@ -50,13 +46,7 @@ export function assembleAiPrompt({
 
     const system: ChatMessage = {
         role: "system",
-        content: [
-            AI_SYSTEM_RULES,
-            "",
-            "<context>",
-            formatContext(chunks),
-            "</context>",
-        ].join("\n"),
+        content: [AI_SYSTEM_RULES, "", "<context>", formatContext(chunks), "</context>"].join("\n"),
     };
 
     const messages: ChatMessage[] = [system];

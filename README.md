@@ -29,6 +29,7 @@ pnpm dev
 | `format` / `format:check`                  | Prettier                                                                                                                                                                                            |
 | `typecheck`                                | `tsc --noEmit`                                                                                                                                                                                      |
 | `test` / `test:run`                        | Vitest (watch / single run)                                                                                                                                                                         |
+| `verify`                                   | Local quality gate: `format:check` + `lint` + `typecheck` + `test:run` (CI also runs `build`)                                                                                                       |
 | `db:generate` / `db:migrate` / `db:studio` | Drizzle Kit                                                                                                                                                                                         |
 | `db:seed`                                  | Dev-only departments, designations, employees and one login per role (refuses production). Set `SEED_PASSWORD` or a random one is printed once. Sign in with the email, e.g. `shantanu@geneza.test` |
 | `admin:create -- --email x --name y`       | Create a SUPER_ADMIN with a random temporary password (must change on first login)                                                                                                                  |
@@ -159,11 +160,8 @@ messages never echo secret values. See `.env.example`.
 
 ## Project status
 
-Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service), 9 (manager and HR tools), 10 (helpdesk, assets,
-performance, offboarding) and 11 (AI RAG / Geneza AI HR Assistant) are complete. Phase 12 has not been started. See
-the phase list in the original brief for the build order; each module adds its own schema, permissions, tests and
-navigation entry together.
+Phases 1–12 are complete (foundation through quality hardening). See the sections below and
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for production readiness.
 
 ## Phase 8 — Employee self-service
 
@@ -223,9 +221,10 @@ data).
   empty/loading/error states. Soft in-memory rate limit per user. Not listed in the sidebar.
 - **AI policy library** (`/ai/manage`, `ai:manage-documents` for HR / SUPER_ADMIN): upload PDF/DOCX/TXT → extract →
   chunk → embed → store; reindex / archive / delete.
-- **Providers**: Hugging Face Inference when `HF_API_TOKEN` is set; otherwise (and always in `NODE_ENV=test`) mock
-  embeddings (deterministic hash→vector) and stub answers that clearly say they are grounded only from retrieved
-  chunks. Document upload/indexing works without a token.
+- **Providers**: Hugging Face Inference when `HF_API_TOKEN` is set (router chat + embeddings). Without a token,
+  indexing still uses deterministic mock embeddings, but Ask AI returns a clear configuration message instead of
+  inventing stub grounded answers. Greetings (`hey`, `thanks`, …) skip retrieval. Retrieval drops low-similarity
+  chunks. Set `HF_API_TOKEN` (and optionally `LLM_MODEL`) in `.env.local`, then restart.
 - **Storage**: private keys under `ai-policies/{documentId}/…` in `STORAGE_DIR` (`/storage/` in `.gitignore`).
 - **Embeddings**: jsonb float[384] (MiniLM-L6-v2 dims) for Postgres + PGlite portability. Migration enables
   `CREATE EXTENSION vector` when available (Docker pgvector image); retrieval uses JS cosine similarity so Vitest /
@@ -233,3 +232,33 @@ data).
 
 Migration: `0016_ai_rag.sql`. Seed: `pnpm db:seed` (optional `--reset-ai`) loads 1–2 short INDEXED policy snippets
 with mock embeddings so chat works without Hugging Face.
+
+## Phase 12 — Quality
+
+Hardening only (no new product module): RBAC audit, cross-module smoke tests, PWA/security checks, deploy docs.
+
+- **RBAC audit** (`src/server/access-control/rbac-audit.test.ts`): role grant/denial matrix (HR ≠ payroll; SUPER_ADMIN
+  has no payroll manage/publish), IDOR samples (payslip/document/photo/AI docs/helpdesk/leave scope), and a static
+  scan that every `secureAction` permission literal in `src/server/actions/*` is a known `PermissionType`.
+- **Smoke** (`src/server/services/phase12-smoke.test.ts`): punch, leave apply + list own, helpdesk create + list own;
+  offboarding requires HR while employees can list own assets.
+- **PWA / security**: manifest + icons (`phase12-pwa.test.ts`); SW never caches auth/API/payslip/document paths;
+  `next.config` headers, weak `AUTH_SECRET` rejection, AI non-invention / no-override rules
+  (`src/lib/security/phase12-security.test.ts`); storage traversal covered in `local-storage.test.ts`.
+- **UI checklist**: [docs/quality-checklist.md](docs/quality-checklist.md) (mobile nav, punch, leave, payslip, FAB).
+  RTL smoke asserts the floating AI FAB uses fixed bottom-right classes.
+- **Verify**: `pnpm verify` runs format/lint/typecheck/tests. CI (`.github/workflows/ci.yml`) also runs `pnpm build`.
+- **Deploy**: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Node 24, pnpm 11, Postgres 16+ / pgvector, env vars,
+  migrate-before-start, persistent `STORAGE_DIR`, health `/api/health`, optional `Dockerfile`.
+
+### Performance notes
+
+| Area             | Finding                                                                  | Recommendation                                             |
+| ---------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| AI RAG retrieval | In-process cosine over jsonb embeddings — fine for a small policy corpus | Add SQL `<=>` / IVFFlat later if the library grows large   |
+| Payslip PDF      | `pdfkit` is `serverExternalPackages` so font paths resolve on disk       | Keep externalised; avoid bundling AFM assets               |
+| Hugging Face     | Optional; rate limits apply when `HF_API_TOKEN` is set                   | Cache embeddings; fall back to mock in non-prod            |
+| File storage     | Private keys under `STORAGE_DIR`                                         | Mount a persistent volume; back up with the DB             |
+| Static assets    | SW cache-first for `/_next/static` and icons only                        | Put a CDN in front of hashed assets if traffic warrants it |
+
+Intentional gaps: no real multi-device browser lab in CI; no Lighthouse budget gate.

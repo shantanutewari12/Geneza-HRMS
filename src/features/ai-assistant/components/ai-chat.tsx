@@ -11,11 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AiMessageBubble } from "@/features/ai-assistant/components/ai-message-bubble";
-import {
-    useAiConversationThread,
-    useAiConversations,
-    useAskAi,
-} from "@/features/ai-assistant/hooks/use-ai-assistant";
+import { useAiConversationThread, useAiConversations, useAskAi } from "@/features/ai-assistant/hooks/use-ai-assistant";
 import { cn } from "@/lib/utils";
 
 const askSchema = z.object({
@@ -28,8 +24,7 @@ type AskValues = z.input<typeof askSchema>;
 export function AiChat() {
     const [selection, setSelection] = useState<string | null | undefined>(undefined);
     const conversations = useAiConversations({ page: 1, pageSize: 30 });
-    const conversationId =
-        selection === undefined ? (conversations.data?.items[0]?.id ?? null) : selection;
+    const conversationId = selection === undefined ? (conversations.data?.items[0]?.id ?? null) : selection;
     const thread = useAiConversationThread(conversationId);
     const ask = useAskAi();
     const form = useForm<AskValues>({
@@ -164,4 +159,3 @@ export function AiChat() {
         </div>
     );
 }
-

@@ -70,14 +70,14 @@ export function assertValidAiPolicyFile(file: FileInput): {
 export function neutralizeInjectionText(text: string): string {
     return text
         .replace(/^\s*(system\s*:|assistant\s*:|ignore (all |any )?previous instructions[^\n]*)/gim, "")
-        .replace(/\b(do not follow|disregard|override)\s+(the\s+)?(system|previous)\s+(prompt|instructions?)\b/gi, "[redacted]")
+        .replace(
+            /\b(do not follow|disregard|override)\s+(the\s+)?(system|previous)\s+(prompt|instructions?)\b/gi,
+            "[redacted]",
+        )
         .trim();
 }
 
-export async function extractTextFromPolicyFile(file: {
-    buffer: Buffer;
-    contentType: string;
-}): Promise<string> {
+export async function extractTextFromPolicyFile(file: { buffer: Buffer; contentType: string }): Promise<string> {
     const mime = normalizeMime(file.contentType);
 
     if (mime === "application/pdf") {

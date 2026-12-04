@@ -33,8 +33,8 @@ export function createMockEmbeddingProvider(): EmbeddingProvider {
 }
 
 /**
- * Stub LLM: answers only from provided context blocks, never invents policy.
- * Prefixes a clear stub notice so users know HF is not configured.
+ * Deterministic LLM for unit tests only. Answers strictly from `<context>` blocks.
+ * Production without HF_API_TOKEN uses `createUnavailableLlmProvider` instead of this stub.
  */
 export function createMockLlmProvider(): LlmProvider {
     return {
@@ -47,10 +47,9 @@ export function createMockLlmProvider(): LlmProvider {
 
             if (!context || /no policy context/i.test(context) || context === "(none)") {
                 return [
-                    "[Stub AI — no Hugging Face token configured]",
                     "I do not have enough indexed HR policy context to answer that.",
-                    "Please ask HR to upload the relevant policy, or rephrase using topics covered in indexed documents.",
-                ].join("\n");
+                    "I will not invent company policy. Please ask HR, or ensure the relevant policy document has been uploaded and indexed.",
+                ].join("\n\n");
             }
 
             const question = user.replace(/^Question:\s*/i, "").trim() || user;
@@ -62,14 +61,16 @@ export function createMockLlmProvider(): LlmProvider {
 
             const excerpt = snippets
                 .map((block) => {
-                    const cite = block.match(/\[Source:\s*([^\]]+)\]/i)?.[1]?.trim();
-                    const body = block.replace(/\[Source:[^\]]+\]\s*/i, "").trim().slice(0, 280);
+                    const cite = block.match(/\[Source[^\]]*:\s*([^\]]+)\]/i)?.[1]?.trim();
+                    const body = block
+                        .replace(/\[Source[^\]]*:[^\]]+\]\s*/i, "")
+                        .trim()
+                        .slice(0, 280);
                     return cite ? `(${cite}) ${body}` : body;
                 })
                 .join(" ");
 
             return [
-                "[Stub AI — grounded from retrieved policy chunks only; configure HF_API_TOKEN for live answers]",
                 `Based on the indexed policies provided, here is what I found regarding “${question.slice(0, 120)}”:`,
                 excerpt || "The retrieved chunks did not contain a clear answer.",
                 "If this does not cover your question, I do not know — I will not invent company policy.",

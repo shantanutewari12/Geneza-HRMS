@@ -163,7 +163,9 @@ export async function reindexAiPolicyDocument({ actor, documentId }: { actor: Ac
     const existing = await findAiPolicyDocumentById(documentId);
     if (!existing) throw new NotFoundError("Policy document not found.");
     if (existing.status === "ARCHIVED") {
-        throw new ForbiddenError("Archived documents cannot be reindexed. Restore is not supported — re-upload instead.");
+        throw new ForbiddenError(
+            "Archived documents cannot be reindexed. Restore is not supported — re-upload instead.",
+        );
     }
 
     const indexed = await indexDocument(documentId);
@@ -208,7 +210,9 @@ export async function deleteAiPolicyDocumentFully({ actor, documentId }: { actor
     if (!existing) throw new NotFoundError("Policy document not found.");
 
     await deleteAiPolicyDocument(documentId);
-    await getLocalStorage().delete(existing.fileKey).catch(() => undefined);
+    await getLocalStorage()
+        .delete(existing.fileKey)
+        .catch(() => undefined);
 
     await writeAuditLog({
         actorUserId: actor.userId,
