@@ -78,14 +78,10 @@ export function PunchCard() {
     const shiftEndLabel = data
         ? formatTime12(istInstant(data.date, ATTENDANCE_POLICY.shiftEnd))
         : formatTime12(istInstant("2000-01-01", ATTENDANCE_POLICY.shiftEnd));
-    const progress =
-        data && now ? shiftProgressPercent(now, data.date) : 0;
-    const chip = data
-        ? statusChipOf({ clockedIn, dayComplete, day: data.day })
-        : { label: "Not clocked in" as const };
+    const progress = data && now ? shiftProgressPercent(now, data.date) : 0;
+    const chip = data ? statusChipOf({ clockedIn, dayComplete, day: data.day }) : { label: "Not clocked in" as const };
 
-    const busyLabel =
-        stage === "locating" ? "Getting your location…" : stage === "saving" ? "Saving…" : null;
+    const busyLabel = stage === "locating" ? "Getting your location…" : stage === "saving" ? "Saving…" : null;
     const canAct = Boolean(data?.canPunch) && !dayComplete && !pending;
 
     return (
@@ -214,8 +210,8 @@ export function PunchCard() {
                             >
                                 {rejected.map((item, index) => (
                                     <p key={`${item.deviceTime}-${index}`}>
-                                        {PUNCH_KIND_LABELS[item.kind]} at {formatTime12(new Date(item.deviceTime))}{" "}
-                                        not recorded: {item.message}
+                                        {PUNCH_KIND_LABELS[item.kind]} at {formatTime12(new Date(item.deviceTime))} not
+                                        recorded: {item.message}
                                     </p>
                                 ))}
                                 <Button type="button" size="sm" variant="outline" onClick={dismissRejected}>

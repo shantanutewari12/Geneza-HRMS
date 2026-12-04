@@ -4,11 +4,7 @@ import { createGroqLlmProvider, DEFAULT_GROQ_MODEL } from "./groq";
 import { createHuggingfaceEmbeddingProvider, createHuggingfaceLlmProvider } from "./huggingface";
 import { createMockEmbeddingProvider, createMockLlmProvider } from "./mock";
 import type { AiProviders, LlmProvider } from "./types";
-import {
-    createUnavailableLlmProvider,
-    HF_BILLING_NOTICE,
-    isLlmBillingError,
-} from "./unavailable";
+import { createUnavailableLlmProvider, HF_BILLING_NOTICE, isLlmBillingError } from "./unavailable";
 
 const DEFAULT_HF_LLM_MODEL = "HuggingFaceH4/zephyr-7b-beta";
 

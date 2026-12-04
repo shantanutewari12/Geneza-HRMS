@@ -3,7 +3,17 @@ import { buildAiChitchatReply, isAiChitchatMessage } from "@/server/ai/chitchat"
 
 describe("isAiChitchatMessage", () => {
     it("recognises greetings and thanks", () => {
-        for (const message of ["hey", "Hey!", "hiee", "hii", "hello", "hi there", "thanks", "thank you", "good morning"]) {
+        for (const message of [
+            "hey",
+            "Hey!",
+            "hiee",
+            "hii",
+            "hello",
+            "hi there",
+            "thanks",
+            "thank you",
+            "good morning",
+        ]) {
             expect(isAiChitchatMessage(message), message).toBe(true);
         }
     });

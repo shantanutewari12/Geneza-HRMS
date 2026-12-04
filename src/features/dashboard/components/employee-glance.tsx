@@ -61,11 +61,7 @@ function leaveBalances(balances: readonly Balance[]) {
     };
 }
 
-function comingUpDetail(leave: {
-    startDate: string;
-    endDate: string;
-    dayPart: LeaveDayPart;
-}): string {
+function comingUpDetail(leave: { startDate: string; endDate: string; dayPart: LeaveDayPart }): string {
     if (leave.startDate === leave.endDate) {
         const date = formatDateKey(leave.startDate, "EEE, dd MMM");
         return leave.dayPart === "FULL" ? date : `${date} · ${LEAVE_DAY_PART_LABELS[leave.dayPart]}`;
@@ -131,9 +127,7 @@ export function EmployeeGlance({
     const timesheetOpen = Boolean(timesheetQuery.data?.period);
     const unread = announcementsQuery.data?.unread ?? 0;
     const summary = overview.attendanceSummary;
-    const monthLabel = overview.month
-        ? formatDateKey(`${overview.month}-01`, "MMM yyyy")
-        : "";
+    const monthLabel = overview.month ? formatDateKey(`${overview.month}-01`, "MMM yyyy") : "";
 
     const comingUp = useMemo(() => {
         const items: ComingUpItem[] = [];
@@ -202,10 +196,7 @@ export function EmployeeGlance({
                             </div>
                         </GlanceLinkCard>
 
-                        <GlanceLinkCard
-                            href="/timesheet"
-                            title={timesheetOpen ? "Timesheet · open" : "Timesheet"}
-                        >
+                        <GlanceLinkCard href="/timesheet" title={timesheetOpen ? "Timesheet · open" : "Timesheet"}>
                             <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
                                 {formatMinutes(timesheetMinutes)}
                             </p>
@@ -213,9 +204,7 @@ export function EmployeeGlance({
                         </GlanceLinkCard>
 
                         <GlanceLinkCard href="/announcements" title="Announcements">
-                            <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                                {unread}
-                            </p>
+                            <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{unread}</p>
                             <p className="mt-1 text-xs text-muted-foreground">Unread notices</p>
                         </GlanceLinkCard>
                     </div>
@@ -225,9 +214,7 @@ export function EmployeeGlance({
                             href="/attendance"
                             className="block rounded-[14px] border border-border bg-card p-5 text-card-foreground transition-colors hover:bg-muted/40"
                         >
-                            <p className="text-sm font-medium text-muted-foreground">
-                                This month · {monthLabel}
-                            </p>
+                            <p className="text-sm font-medium text-muted-foreground">This month · {monthLabel}</p>
                             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4 sm:divide-x sm:divide-border">
                                 <MonthStat value={summary.present} label="Present" />
                                 <MonthStat value={summary.late} label="Late" />

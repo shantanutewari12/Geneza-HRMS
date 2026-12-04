@@ -6,8 +6,7 @@ import type { ChatMessage, LlmProvider } from "./types";
  */
 export function createExtractiveLlmProvider(options?: { notice?: string }): LlmProvider {
     const notice =
-        options?.notice ??
-        "Answered from indexed policy text only (extractive mode — no generative model was used).";
+        options?.notice ?? "Answered from indexed policy text only (extractive mode — no generative model was used).";
 
     return {
         name: "extractive",
