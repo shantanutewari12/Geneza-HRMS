@@ -1,5 +1,6 @@
 import { DatabaseIcon, ServerIcon } from "lucide-react";
 import { DataCard } from "@/components/layout/data-card";
+import { AnnouncementSnapshot } from "@/features/announcements/components/announcement-snapshot";
 import { PunchCard } from "@/features/attendance/components/punch-card";
 import { LeaveSnapshot } from "@/features/leave/components/leave-snapshot";
 import { PayrollSnapshot } from "@/features/payroll/components/payroll-snapshot";
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
                         <LeaveSnapshot />
                         <TimesheetSnapshot />
                         <PayrollSnapshot />
+                        <AnnouncementSnapshot />
                     </div>
                 </div>
             ) : null}

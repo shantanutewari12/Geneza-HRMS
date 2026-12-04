@@ -7,7 +7,7 @@ import { amountInWordsInr } from "@/features/payroll/utils/amount-in-words";
 
 // Resolve from the project root so Turbopack cannot rewrite pdfkit's font `__dirname` into a URL.
 const require = createRequire(path.join(process.cwd(), "package.json"));
-const PDFDocument = require("pdfkit") as typeof import("pdfkit");
+const PDFDocument = require("pdfkit");
 
 const MONTH_ABBREV = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 

@@ -3,9 +3,11 @@ import {
     check,
     date,
     index,
+    integer,
     pgSequence,
     pgTable,
     text,
+    timestamp,
     uniqueIndex,
     uuid,
     type AnyPgColumn,
@@ -66,6 +68,14 @@ export const employeesTable = pgTable(
         emergencyContactPhone: text(),
         emergencyContactRelation: text(),
 
+        /** Printed on the digital ID card (e.g. "O-ve"). */
+        bloodGroup: text(),
+        /** Private storage key for the ID-card / profile photo. Never served from public/. */
+        photoFileKey: text(),
+        photoContentType: text(),
+        photoFileSize: integer(),
+        photoUpdatedAt: timestamp({ withTimezone: true }),
+
         ...timestamps,
     },
     (table) => [
@@ -76,6 +86,7 @@ export const employeesTable = pgTable(
         check("employees_manager_not_self", sql`${table.managerId} is null or ${table.managerId} <> ${table.id}`),
         check("employees_team_lead_not_self", sql`${table.teamLeadId} is null or ${table.teamLeadId} <> ${table.id}`),
         check("employees_buddy_not_self", sql`${table.buddyId} is null or ${table.buddyId} <> ${table.id}`),
+        check("employees_photo_file_size_positive", sql`${table.photoFileSize} is null or ${table.photoFileSize} > 0`),
         index("employees_department_id_idx").on(table.departmentId),
         index("employees_manager_id_idx").on(table.managerId),
         index("employees_team_lead_id_idx").on(table.teamLeadId),

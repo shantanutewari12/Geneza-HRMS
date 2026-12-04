@@ -9,12 +9,19 @@
  *      pnpm db:seed -- --reset-leave (re-creates only the sample leave requests)
  *      pnpm db:seed -- --reset-timesheet (re-creates only the sample timesheets)
  *      pnpm db:seed -- --reset-payroll (re-creates only the sample payroll periods and payslips)
+ *      pnpm db:seed -- --reset-self-service (re-creates sample announcements and company events)
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { sql } from "drizzle-orm";
-import { departmentsTable, designationsTable, employeesTable } from "@/drizzle/schemas";
+import {
+    announcementsTable,
+    companyEventsTable,
+    departmentsTable,
+    designationsTable,
+    employeesTable,
+} from "@/drizzle/schemas";
 import { serverEnv } from "@/data/env/server";
 import type { UserRole } from "@/features/auth/constants";
 import { addDays, istDateKey, istInstant, istWeekday } from "@/features/attendance/utils/ist";
@@ -53,6 +60,7 @@ import {
     insertPayslip,
     updatePayrollPeriodRow,
 } from "@/server/database/data-store/payroll";
+import { insertAnnouncement, insertCompanyEvent } from "@/server/database/data-store/self-service";
 import { buildPayslipFileName, generatePayslipPdf } from "@/server/services/payslip-pdf";
 import {
     findPeriodByDates,
@@ -705,6 +713,69 @@ if (shantanuId && anandUser && !(await findPayslipByEmployeePeriod(shantanuId, c
     console.warn(
         `Seeded payroll periods (${closedPayrollPeriod.label} closed + ${openPayrollPeriod.label} open) and a published payslip for shantanu.`,
     );
+}
+
+// Phase 8 self-service samples: ID-card fields, announcement, company event.
+if (process.argv.includes("--reset-self-service")) {
+    await db.delete(announcementsTable);
+    await db.delete(companyEventsTable);
+    console.warn("Removed existing development announcements and company events.");
+}
+
+if (shantanuId) {
+    const employee = await findEmployeeById(shantanuId);
+    if (employee && !employee.bloodGroup) {
+        await updateEmployeeRow(shantanuId, {
+            bloodGroup: "O-ve",
+            phone: employee.phone ?? "9368042721",
+            gender: employee.gender ?? "MALE",
+        });
+        console.warn("Seeded blood group / contact fields for shantanu ID card.");
+    }
+}
+
+const saurabhUser = await findUserByEmail("saurabh.gupta@geneza.test");
+const engDepartmentId = departmentIds.get("ENG");
+const existingAnnouncements = await db.select({ id: announcementsTable.id }).from(announcementsTable).limit(1);
+if (saurabhUser && existingAnnouncements.length === 0) {
+    await insertAnnouncement({
+        title: "Welcome to Geneza HRMS self-service",
+        body: "Use Digital ID, Documents, Announcements, and Calendar from the sidebar. Profile changes go through HR review.",
+        scope: "COMPANY",
+        departmentId: null,
+        createdByUserId: saurabhUser.id,
+        isActive: true,
+        publishedAt: new Date(),
+    });
+    if (engDepartmentId) {
+        await insertAnnouncement({
+            title: "Engineering stand-up reminder",
+            body: "Engineering team: daily stand-up remains at 10:00 IST.",
+            scope: "DEPARTMENT",
+            departmentId: engDepartmentId,
+            createdByUserId: saurabhUser.id,
+            isActive: true,
+            publishedAt: new Date(),
+        });
+    }
+    console.warn("Seeded sample announcements.");
+}
+
+const existingEvents = await db.select({ id: companyEventsTable.id }).from(companyEventsTable).limit(1);
+if (saurabhUser && existingEvents.length === 0) {
+    const monthPrefix = todayKey.slice(0, 7);
+    const day = Math.min(Number(todayKey.slice(8, 10)) + 5, 28);
+    const safeStart = `${monthPrefix}-${String(day).padStart(2, "0")}`;
+    await insertCompanyEvent({
+        title: "Town hall",
+        description: "Company-wide quarterly town hall.",
+        startDate: safeStart,
+        endDate: safeStart,
+        scope: "COMPANY",
+        departmentId: null,
+        createdByUserId: saurabhUser.id,
+    });
+    console.warn("Seeded sample company event.");
 }
 
 console.warn("\nDevelopment accounts (sign in with the email):");

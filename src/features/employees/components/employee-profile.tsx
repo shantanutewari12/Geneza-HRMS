@@ -1,12 +1,12 @@
 "use client";
 
-import { MailIcon, MapPinIcon, PencilIcon } from "lucide-react";
+import { IdCardIcon, MailIcon, MapPinIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { DataWrapper } from "@/components/layout/data-wrapper";
 import { StatusBadge } from "@/components/layout/status-badge";
 import { UserAvatar } from "@/components/layout/user-avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -21,6 +21,7 @@ import {
 } from "@/features/employees/constants";
 import { useGetEmployeeProfile, useSetOnboardingTask } from "@/features/employees/hooks/use-employees";
 import { formatDate } from "@/lib/date";
+import { cn } from "@/lib/utils";
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
     return (
@@ -108,10 +109,18 @@ function ProfileBody({
                             ) : null}
                         </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button variant="outline" nativeButton={false} render={<Link href="/employees" />}>
                             Back to directory
                         </Button>
+                        {profile.canManage ? (
+                            <Link
+                                href={`/id-card/${employee.id}`}
+                                className={cn(buttonVariants({ variant: "outline" }))}
+                            >
+                                <IdCardIcon /> ID card
+                            </Link>
+                        ) : null}
                         {editable ? (
                             <Button onClick={() => setEditing(true)}>
                                 <PencilIcon /> Edit

@@ -160,5 +160,18 @@ messages never echo secret values. See `.env.example`.
 ## Project status
 
 Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave), 6 (timesheets) and 7 (payroll) are complete. See the phase list in the original brief for the build order;
-each module adds its own schema, permissions, tests and navigation entry together.
+(leave), 6 (timesheets), 7 (payroll) and 8 (employee self-service) are complete. See the phase list in the original
+brief for the build order; each module adds its own schema, permissions, tests and navigation entry together.
+
+## Phase 8 — Employee self-service
+
+- **Digital ID** (`/id-card`): UI preview matching the Geneza card sample + PDF download (`/api/id-card/download`).
+  HR can open `/id-card/[employeeId]` to set blood group / photo.
+- **Documents** (`/documents`): private uploads (PDF/JPEG/PNG), download via `/api/documents/[id]/download`.
+- **Profile change requests** (`/profile/requests`, HR at `/profile/requests/manage`): employees request updates to
+  phone/address/emergency contact; HR approve applies changes in one transaction.
+- **Announcements** (`/announcements`, manage at `/announcements/manage`): company or department scope with read
+  tracking and an unread count on the dashboard.
+- **Calendar** (`/calendar`): month view of holidays (from attendance) plus company/department events.
+
+Migration: `0014_self_service.sql`. Seed: `pnpm db:seed` (optional `--reset-self-service`).

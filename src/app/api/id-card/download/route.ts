@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { AppError } from "@/lib/errors";
+import { getCurrentActor } from "@/server/access-control/current-actor";
+import { downloadMyIdCard } from "@/server/services/id-card";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+/** Authenticated self ID-card PDF download. Never served from public/static storage. */
+export async function GET() {
+    const actor = await getCurrentActor();
+    if (!actor) {
+        return NextResponse.json(
+            { error: "Unauthenticated" },
+            { status: 401, headers: { "Cache-Control": "no-store" } },
+        );
+    }
+    if (actor.mustChangePassword) {
+        return NextResponse.json(
+            { error: "Password change required" },
+            { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+    }
+
+    try {
+        const { buffer, fileName, contentType } = await downloadMyIdCard({ actor });
+        const safeName = fileName.replace(/"/g, "");
+        return new NextResponse(new Uint8Array(buffer), {
+            status: 200,
+            headers: {
+                "Content-Type": contentType,
+                "Content-Disposition": `attachment; filename="${safeName}"`,
+                "Content-Length": String(buffer.byteLength),
+                "Cache-Control": "no-store, private",
+                "X-Content-Type-Options": "nosniff",
+            },
+        });
+    } catch (error) {
+        if (error instanceof AppError) {
+            const status =
+                error.code === "FORBIDDEN"
+                    ? 403
+                    : error.code === "NOT_FOUND"
+                      ? 404
+                      : error.code === "UNAUTHENTICATED"
+                        ? 401
+                        : 400;
+            return NextResponse.json({ error: error.message }, { status, headers: { "Cache-Control": "no-store" } });
+        }
+        console.error("ID card download failed:", error instanceof Error ? error.name : typeof error);
+        return NextResponse.json(
+            { error: "Something went wrong." },
+            { status: 500, headers: { "Cache-Control": "no-store" } },
+        );
+    }
+}

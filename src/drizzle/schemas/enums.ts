@@ -1,4 +1,5 @@
 import { pgEnum } from "drizzle-orm/pg-core";
+import { ANNOUNCEMENT_SCOPES } from "../../features/announcements/constants";
 import {
     CORRECTION_STATUSES,
     PUNCH_KINDS,
@@ -7,6 +8,8 @@ import {
     PUNCH_SOURCES,
 } from "../../features/attendance/constants";
 import { USER_ROLES } from "../../features/auth/constants";
+import { COMPANY_EVENT_SCOPES } from "../../features/calendar/constants";
+import { DOCUMENT_CATEGORIES } from "../../features/documents/constants";
 import { LEAVE_DAY_PARTS, LEAVE_STATUSES } from "../../features/leave/constants";
 import {
     EMPLOYEE_STATUSES,
@@ -15,6 +18,7 @@ import {
     ONBOARDING_TASK_STATUSES,
 } from "../../features/employees/constants";
 import { PAYROLL_PERIOD_STATUSES, PAYSLIP_STATUSES } from "../../features/payroll/constants";
+import { PROFILE_CHANGE_STATUSES } from "../../features/profile-requests/constants";
 import { TIMESHEET_PERIOD_STATUSES, TIMESHEET_STATUSES } from "../../features/timesheets/constants";
 
 export const userRoleEnum = pgEnum("user_role", USER_ROLES);
@@ -33,3 +37,7 @@ export const timesheetStatusEnum = pgEnum("timesheet_status", TIMESHEET_STATUSES
 export const timesheetPeriodStatusEnum = pgEnum("timesheet_period_status", TIMESHEET_PERIOD_STATUSES);
 export const payrollPeriodStatusEnum = pgEnum("payroll_period_status", PAYROLL_PERIOD_STATUSES);
 export const payslipStatusEnum = pgEnum("payslip_status", PAYSLIP_STATUSES);
+export const documentCategoryEnum = pgEnum("document_category", DOCUMENT_CATEGORIES);
+export const profileChangeStatusEnum = pgEnum("profile_change_status", PROFILE_CHANGE_STATUSES);
+export const announcementScopeEnum = pgEnum("announcement_scope", ANNOUNCEMENT_SCOPES);
+export const companyEventScopeEnum = pgEnum("company_event_scope", COMPANY_EVENT_SCOPES);

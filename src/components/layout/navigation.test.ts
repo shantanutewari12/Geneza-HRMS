@@ -135,6 +135,31 @@ describe("payroll navigation per role", () => {
     });
 });
 
+describe("self-service navigation per role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("shows digital ID, documents, announcements and calendar to every employee", () => {
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
+            expect(visible(role)).toEqual(
+                expect.arrayContaining(["Digital ID", "Documents", "Announcements", "Calendar", "Profile requests"]),
+            );
+        }
+    });
+
+    it("shows announcement admin to HR/super admin and profile-request review to HR only", () => {
+        expect(visible("HR")).toEqual(expect.arrayContaining(["Manage announcements", "Review profile changes"]));
+        expect(visible("SUPER_ADMIN")).toContain("Manage announcements");
+        expect(visible("SUPER_ADMIN")).not.toContain("Review profile changes");
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN"] as const) {
+            expect(visible(role)).not.toContain("Manage announcements");
+            expect(visible(role)).not.toContain("Review profile changes");
+        }
+    });
+});
+
 describe("attendance navigation per role", () => {
     const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
         filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>

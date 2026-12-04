@@ -27,5 +27,10 @@ describe("queryKeys registry", () => {
         expect(queryKeys.employees.all()).toEqual(["employees"]);
         expect(queryKeys.attendance.all()).toEqual(["attendance"]);
         expect(queryKeys.leaves.all()).toEqual(["leaves"]);
+        expect(queryKeys.announcements.all()).toEqual(["announcements"]);
+        expect(queryKeys.idCard.all()).toEqual(["id-card"]);
+        expect(queryKeys.documents.all()).toEqual(["documents"]);
+        expect(queryKeys.profileRequests.all()).toEqual(["profile-requests"]);
+        expect(queryKeys.calendar.all()).toEqual(["calendar"]);
     });
 });
