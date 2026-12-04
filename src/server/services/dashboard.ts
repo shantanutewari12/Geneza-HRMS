@@ -20,7 +20,10 @@ import {
 import { listProfileChangeRequests } from "@/server/database/data-store/self-service";
 import { getDatabaseHealth } from "@/server/database/health-probe";
 import { getAnnouncementUnreadCount } from "@/server/services/announcements";
+import { getAssetDashboardCounts } from "@/server/services/assets";
 import { getAttendanceMonth, getDailyRoster } from "@/server/services/attendance";
+import { getHelpdeskDashboardCounts } from "@/server/services/helpdesk";
+import { getOffboardingDashboardCounts } from "@/server/services/offboarding";
 import { countOpenTimesheetWorkload, countPendingTimesheetApprovals } from "@/server/services/timesheets";
 
 type Clock = { now?: Date };
@@ -55,6 +58,8 @@ export type DashboardOverview = {
         upcomingHolidays: { date: string; name: string }[];
         pendingOwnLeaves: number;
         unreadAnnouncements: number;
+        openHelpdeskTickets: number;
+        assignedAssets: number;
     };
     team: {
         enabled: boolean;
@@ -77,6 +82,8 @@ export type DashboardOverview = {
         unreadAnnouncements: number;
         leavePendingAll: number;
         attendanceToday: { present: number; absent: number; onLeave: number; late: number; total: number } | null;
+        openHelpdeskTickets: number;
+        openOffboardingCases: number;
     };
     payroll: {
         enabled: boolean;
@@ -168,6 +175,9 @@ export async function getDashboardOverview({
         closedPeriods,
         openPeriodRows,
         database,
+        helpdeskCounts,
+        assetCounts,
+        offboardingCounts,
     ] = await Promise.all([
         hasEmployee
             ? getAttendanceMonth({ actor, query: { month }, now })
@@ -250,6 +260,15 @@ export async function getDashboardOverview({
         isPayroll ? countPayrollPeriodsByStatus("CLOSED") : Promise.resolve(0),
         isPayroll ? listPayrollPeriodRows({ status: "OPEN", limit: 5 }) : Promise.resolve({ items: [], total: 0 }),
         isSystem ? getDatabaseHealth() : Promise.resolve(null),
+        hasEmployee || actor.permissions.has("helpdesk:manage")
+            ? getHelpdeskDashboardCounts({ actor }).catch(() => ({ openMine: 0, openAll: 0 }))
+            : Promise.resolve({ openMine: 0, openAll: 0 }),
+        hasEmployee
+            ? getAssetDashboardCounts({ actor }).catch(() => ({ assigned: 0 }))
+            : Promise.resolve({ assigned: 0 }),
+        isHr
+            ? getOffboardingDashboardCounts({ actor }).catch(() => ({ openCases: 0 }))
+            : Promise.resolve({ openCases: 0 }),
     ]);
 
     const openPeriodIds = openPeriodRows.items.map((period) => period.id);
@@ -269,6 +288,8 @@ export async function getDashboardOverview({
             upcomingHolidays,
             pendingOwnLeaves,
             unreadAnnouncements,
+            openHelpdeskTickets: helpdeskCounts.openMine,
+            assignedAssets: assetCounts.assigned,
         },
         team: {
             enabled: hasTeam,
@@ -291,6 +312,8 @@ export async function getDashboardOverview({
             unreadAnnouncements,
             leavePendingAll,
             attendanceToday: hrAttendanceToday,
+            openHelpdeskTickets: helpdeskCounts.openAll,
+            openOffboardingCases: offboardingCounts.openCases,
         },
         payroll: {
             enabled: isPayroll,

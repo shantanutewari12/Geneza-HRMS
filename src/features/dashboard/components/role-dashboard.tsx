@@ -128,6 +128,8 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                                                 : undefined
                                         }
                                     />
+                                    <DataCard title="Open tickets" value={employee.openHelpdeskTickets} />
+                                    <DataCard title="Assigned assets" value={employee.assignedAssets} />
                                 </CardContent>
                             </Card>
                         ) : null}
@@ -241,6 +243,8 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                         <DataCard title="Leave pending (all)" value={hr.leavePendingAll} />
                         <DataCard title="Corrections / flags" value={hr.pendingCorrections + hr.flaggedPunches} />
                         <DataCard title="Unread announcements" value={hr.unreadAnnouncements} icon={MegaphoneIcon} />
+                        <DataCard title="Open helpdesk" value={hr.openHelpdeskTickets} />
+                        <DataCard title="Open offboarding" value={hr.openOffboardingCases} />
                     </div>
                     {hr.attendanceToday ? (
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

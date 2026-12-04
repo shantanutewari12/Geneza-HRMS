@@ -10,6 +10,7 @@
  *      pnpm db:seed -- --reset-timesheet (re-creates only the sample timesheets)
  *      pnpm db:seed -- --reset-payroll (re-creates only the sample payroll periods and payslips)
  *      pnpm db:seed -- --reset-self-service (re-creates sample announcements and company events)
+ *      pnpm db:seed -- --reset-phase10 (or --reset-helpdesk / --reset-assets / --reset-performance)
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -17,10 +18,19 @@ import path from "node:path";
 import { sql } from "drizzle-orm";
 import {
     announcementsTable,
+    assetAssignmentsTable,
+    assetsTable,
     companyEventsTable,
     departmentsTable,
     designationsTable,
     employeesTable,
+    goalsTable,
+    helpdeskCommentsTable,
+    helpdeskTicketsTable,
+    offboardingCasesTable,
+    offboardingTasksTable,
+    performanceCyclesTable,
+    performanceReviewsTable,
 } from "@/drizzle/schemas";
 import { serverEnv } from "@/data/env/server";
 import type { UserRole } from "@/features/auth/constants";
@@ -776,6 +786,116 @@ if (saurabhUser && existingEvents.length === 0) {
         createdByUserId: saurabhUser.id,
     });
     console.warn("Seeded sample company event.");
+}
+
+// Phase 10: helpdesk, assets, performance samples.
+const resetPhase10 =
+    process.argv.includes("--reset-phase10") ||
+    process.argv.includes("--reset-helpdesk") ||
+    process.argv.includes("--reset-assets") ||
+    process.argv.includes("--reset-performance");
+
+if (resetPhase10 || process.argv.includes("--reset-helpdesk")) {
+    await db.delete(helpdeskCommentsTable);
+    await db.delete(helpdeskTicketsTable);
+    console.warn("Removed existing development helpdesk tickets.");
+}
+if (resetPhase10 || process.argv.includes("--reset-assets")) {
+    await db.delete(assetAssignmentsTable);
+    await db.delete(assetsTable);
+    console.warn("Removed existing development assets.");
+}
+if (resetPhase10 || process.argv.includes("--reset-performance")) {
+    await db.delete(performanceReviewsTable);
+    await db.delete(goalsTable);
+    await db.delete(performanceCyclesTable);
+    console.warn("Removed existing development performance data.");
+}
+if (process.argv.includes("--reset-phase10")) {
+    await db.delete(offboardingTasksTable);
+    await db.delete(offboardingCasesTable);
+    console.warn("Removed existing development offboarding cases.");
+}
+
+const existingTickets = await db.select({ id: helpdeskTicketsTable.id }).from(helpdeskTicketsTable).limit(1);
+if (shantanuId && saurabhUser && existingTickets.length === 0) {
+    const shantanuUser = await findUserByEmail("shantanu@geneza.test");
+    if (shantanuUser) {
+        await db.insert(helpdeskTicketsTable).values({
+            requesterEmployeeId: shantanuId,
+            category: "IT",
+            title: "Laptop dock not connecting",
+            description: "USB-C dock loses display after sleep. Please advise.",
+            priority: "MEDIUM",
+            status: "OPEN",
+            createdByUserId: shantanuUser.id,
+        });
+        console.warn("Seeded sample helpdesk ticket for shantanu.");
+    }
+}
+
+const existingAssets = await db.select({ id: assetsTable.id }).from(assetsTable).limit(1);
+if (shantanuId && saurabhUser && existingAssets.length === 0) {
+    const [laptop] = await db
+        .insert(assetsTable)
+        .values({
+            assetTag: "GZ-LTP-001",
+            name: "MacBook Pro 14",
+            category: "LAPTOP",
+            serialNumber: "C02SEED001",
+            status: "ASSIGNED",
+            notes: "Seed laptop",
+        })
+        .returning();
+    await db.insert(assetsTable).values({
+        assetTag: "GZ-MON-001",
+        name: "Dell UltraSharp 27",
+        category: "MONITOR",
+        status: "AVAILABLE",
+    });
+    if (laptop) {
+        await db.insert(assetAssignmentsTable).values({
+            assetId: laptop.id,
+            employeeId: shantanuId,
+            assignedByUserId: saurabhUser.id,
+            assignedAt: new Date(),
+        });
+    }
+    console.warn("Seeded sample assets (assigned laptop + available monitor).");
+}
+
+const existingCycles = await db.select({ id: performanceCyclesTable.id }).from(performanceCyclesTable).limit(1);
+if (shantanuId && saurabhUser && existingCycles.length === 0) {
+    const year = Number(todayKey.slice(0, 4));
+    const quarter = Math.ceil(Number(todayKey.slice(5, 7)) / 3) as 1 | 2 | 3 | 4;
+    const [cycle] = await db
+        .insert(performanceCyclesTable)
+        .values({
+            label: `${year} Q${quarter}`,
+            year,
+            quarter,
+            status: "OPEN",
+        })
+        .returning();
+    const shantanuUser = await findUserByEmail("shantanu@geneza.test");
+    if (cycle && shantanuUser) {
+        await db.insert(goalsTable).values({
+            employeeId: shantanuId,
+            cycleId: cycle.id,
+            title: "Ship Phase 10 modules",
+            description: "Helpdesk, assets, performance, and offboarding.",
+            progress: 40,
+            status: "IN_PROGRESS",
+            createdByUserId: shantanuUser.id,
+        });
+        await db.insert(performanceReviewsTable).values({
+            employeeId: shantanuId,
+            cycleId: cycle.id,
+            selfReview: "Making steady progress on workplace modules.",
+            status: "DRAFT",
+        });
+    }
+    console.warn("Seeded sample performance cycle, goal, and draft review.");
 }
 
 console.warn("\nDevelopment accounts (sign in with the email):");

@@ -160,6 +160,39 @@ describe("self-service navigation per role", () => {
     });
 });
 
+describe("phase 10 workplace navigation per role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("shows helpdesk, assets and performance self-service to every employee", () => {
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
+            expect(visible(role)).toEqual(
+                expect.arrayContaining(["Helpdesk", "My assets", "My performance", "My offboarding"]),
+            );
+        }
+    });
+
+    it("shows manage queues to HR / super admin and team performance to managers", () => {
+        expect(visible("HR")).toEqual(
+            expect.arrayContaining([
+                "Helpdesk queue",
+                "Asset inventory",
+                "Performance cycles",
+                "Offboarding",
+                "Team performance",
+            ]),
+        );
+        expect(visible("SUPER_ADMIN")).toEqual(expect.arrayContaining(["Helpdesk queue", "Asset inventory"]));
+        expect(visible("MANAGER")).toContain("Team performance");
+        expect(visible("EMPLOYEE")).not.toContain("Helpdesk queue");
+        expect(visible("EMPLOYEE")).not.toContain("Asset inventory");
+        expect(visible("EMPLOYEE")).not.toContain("Performance cycles");
+        expect(visible("EMPLOYEE")).not.toContain("Offboarding");
+    });
+});
+
 describe("manager and HR tools navigation per role", () => {
     const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
         filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>

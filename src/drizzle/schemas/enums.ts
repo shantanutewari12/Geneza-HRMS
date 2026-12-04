@@ -1,5 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import { ANNOUNCEMENT_SCOPES } from "../../features/announcements/constants";
+import { ASSET_CATEGORIES, ASSET_STATUSES } from "../../features/assets/constants";
 import {
     CORRECTION_STATUSES,
     PUNCH_KINDS,
@@ -17,7 +18,14 @@ import {
     GENDERS,
     ONBOARDING_TASK_STATUSES,
 } from "../../features/employees/constants";
+import { HELPDESK_CATEGORIES, HELPDESK_PRIORITIES, HELPDESK_STATUSES } from "../../features/helpdesk/constants";
+import { OFFBOARDING_CASE_STATUSES } from "../../features/offboarding/constants";
 import { PAYROLL_PERIOD_STATUSES, PAYSLIP_STATUSES } from "../../features/payroll/constants";
+import {
+    GOAL_STATUSES,
+    PERFORMANCE_CYCLE_STATUSES,
+    PERFORMANCE_REVIEW_STATUSES,
+} from "../../features/performance/constants";
 import { PROFILE_CHANGE_STATUSES } from "../../features/profile-requests/constants";
 import { TIMESHEET_PERIOD_STATUSES, TIMESHEET_STATUSES } from "../../features/timesheets/constants";
 
@@ -41,3 +49,13 @@ export const documentCategoryEnum = pgEnum("document_category", DOCUMENT_CATEGOR
 export const profileChangeStatusEnum = pgEnum("profile_change_status", PROFILE_CHANGE_STATUSES);
 export const announcementScopeEnum = pgEnum("announcement_scope", ANNOUNCEMENT_SCOPES);
 export const companyEventScopeEnum = pgEnum("company_event_scope", COMPANY_EVENT_SCOPES);
+
+export const helpdeskCategoryEnum = pgEnum("helpdesk_category", HELPDESK_CATEGORIES);
+export const helpdeskPriorityEnum = pgEnum("helpdesk_priority", HELPDESK_PRIORITIES);
+export const helpdeskStatusEnum = pgEnum("helpdesk_status", HELPDESK_STATUSES);
+export const assetCategoryEnum = pgEnum("asset_category", ASSET_CATEGORIES);
+export const assetStatusEnum = pgEnum("asset_status", ASSET_STATUSES);
+export const performanceCycleStatusEnum = pgEnum("performance_cycle_status", PERFORMANCE_CYCLE_STATUSES);
+export const goalStatusEnum = pgEnum("goal_status", GOAL_STATUSES);
+export const performanceReviewStatusEnum = pgEnum("performance_review_status", PERFORMANCE_REVIEW_STATUSES);
+export const offboardingCaseStatusEnum = pgEnum("offboarding_case_status", OFFBOARDING_CASE_STATUSES);

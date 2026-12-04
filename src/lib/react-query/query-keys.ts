@@ -36,6 +36,8 @@ export const queryKeys = {
     onboarding: createQueryKeys("onboarding"),
     helpdesk: createQueryKeys("helpdesk"),
     assets: createQueryKeys("assets"),
+    performance: createQueryKeys("performance"),
+    offboarding: createQueryKeys("offboarding"),
     reports: createQueryKeys("reports"),
     aiAssistant: createQueryKeys("ai-assistant"),
 };

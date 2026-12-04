@@ -109,6 +109,20 @@ describe("role permission matrix", () => {
         const wide = [...employee].filter((p) => /:(team|department|all|delegated)$/.test(p));
         expect(wide).toEqual([]);
     });
+
+    it("grants phase 10 self-service and HR manage permissions", () => {
+        const employee = getPermissionsForRoles(["EMPLOYEE"]);
+        expect(employee.has("helpdesk:create")).toBe(true);
+        expect(employee.has("asset:view:self")).toBe(true);
+        expect(employee.has("performance:view:self")).toBe(true);
+        expect(employee.has("helpdesk:manage")).toBe(false);
+        expect(employee.has("performance:manage")).toBe(false);
+
+        const hr = getPermissionsForRoles(["HR"]);
+        expect(hr.has("helpdesk:manage")).toBe(true);
+        expect(hr.has("asset:manage")).toBe(true);
+        expect(hr.has("performance:manage")).toBe(true);
+    });
 });
 
 describe("hasPermission", () => {

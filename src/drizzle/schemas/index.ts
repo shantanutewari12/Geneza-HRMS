@@ -11,3 +11,4 @@ export * from "./leave";
 export * from "./timesheets";
 export * from "./payroll";
 export * from "./self-service";
+export * from "./phase10";

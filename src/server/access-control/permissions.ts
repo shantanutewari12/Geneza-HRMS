@@ -44,6 +44,9 @@ export const UNSCOPED_PERMISSIONS = [
     "helpdesk:manage",
     "asset:view:self",
     "asset:manage",
+    // performance
+    "performance:view:self",
+    "performance:manage",
     // reports
     "report:view:team",
     "report:view:department",
@@ -87,6 +90,7 @@ const SELF_SERVICE: PermissionType[] = [
     "announcement:view",
     "helpdesk:create",
     "asset:view:self",
+    "performance:view:self",
     "ai:ask",
 ];
 
@@ -151,6 +155,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionType[]> = {
         "calendar:manage",
         "helpdesk:manage",
         "asset:manage",
+        "performance:manage",
         "report:view:all",
         "ai:manage-documents",
         "department:manage",
@@ -176,6 +181,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly PermissionType[]> = {
         "calendar:manage",
         "helpdesk:manage",
         "asset:manage",
+        "performance:manage",
         "report:view:all",
         "ai:manage-documents",
     ],

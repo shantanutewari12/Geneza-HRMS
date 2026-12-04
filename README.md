@@ -160,9 +160,9 @@ messages never echo secret values. See `.env.example`.
 ## Project status
 
 Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service) and 9 (manager and HR tools) are complete. See the
-phase list in the original brief for the build order; each module adds its own schema, permissions, tests and
-navigation entry together.
+(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service), 9 (manager and HR tools) and 10 (helpdesk, assets,
+performance, offboarding) are complete. See the phase list in the original brief for the build order; each module
+adds its own schema, permissions, tests and navigation entry together.
 
 ## Phase 8 — Employee self-service
 
@@ -194,4 +194,21 @@ Migration: `0014_self_service.sql`. Seed: `pnpm db:seed` (optional `--reset-self
   employee distribution for `report:view:department|all` or `employee:view:all|department`; payroll records only for
   `report:view:payroll`. Optional attendance CSV export. One Recharts bar chart for department headcount.
 
-No new database migration. Phase 10+ (helpdesk, assets, performance) is not started.
+No new database migration for Phase 9.
+
+## Phase 10 — Additional practical modules
+
+- **Helpdesk** (`/helpdesk`, manage `/helpdesk/manage`, detail `/helpdesk/[id]`): employees create tickets for
+  themselves (`helpdesk:create`); staff with `helpdesk:manage` assign, comment (including internal notes), and
+  resolve/close.
+- **Assets** (`/assets`, manage `/assets/manage`): inventory CRUD, assign/return with at most one open assignment per
+  asset (`asset:view:self` / `asset:manage`).
+- **Performance** (`/performance`, team `/performance/team`, manage `/performance/manage`): simple quarterly cycles,
+  goals (0–100 progress), and self/manager reviews. Permissions: `performance:view:self`, `performance:manage` (HR);
+  managers use `employee:view:*` for team feedback (self-completion denied).
+- **Offboarding** (`/offboarding`, manage `/offboarding/manage`): HR checklist cases; completing (or force-complete)
+  sets employee `EXITED` + `exitDate` via the existing employee status-change path. Cancel only while `IN_PROGRESS`
+  before exit.
+
+Migration: `0015_phase10.sql`. Seed: `pnpm db:seed` (optional `--reset-phase10`, or `--reset-helpdesk` /
+`--reset-assets` / `--reset-performance`).
