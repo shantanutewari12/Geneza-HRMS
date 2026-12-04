@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { AiChatWidget } from "@/features/ai-assistant/components/ai-chat-widget";
 import { RequirePasswordChange } from "@/features/auth/components/require-password-change";
 import { requireActor } from "@/server/access-control/guards";
 
@@ -10,6 +11,8 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
 
     // Temporary password: nothing but the change-password form is reachable until it is replaced.
     if (actor.mustChangePassword) return <RequirePasswordChange />;
+
+    const canAskAi = actor.permissions.has("ai:ask");
 
     return (
         <SidebarProvider>
@@ -21,6 +24,7 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
                 <SiteHeader />
                 <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
             </SidebarInset>
+            {canAskAi ? <AiChatWidget /> : null}
         </SidebarProvider>
     );
 }

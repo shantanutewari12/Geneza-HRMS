@@ -12,3 +12,4 @@ export * from "./timesheets";
 export * from "./payroll";
 export * from "./self-service";
 export * from "./phase10";
+export * from "./ai-rag";

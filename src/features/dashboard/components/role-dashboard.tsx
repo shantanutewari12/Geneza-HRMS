@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+    BotIcon,
     Building2Icon,
     CalendarCheckIcon,
     ClipboardCheckIcon,
@@ -110,6 +111,20 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                         <TimesheetSnapshot />
                         <PayrollSnapshot />
                         <AnnouncementSnapshot />
+                        <Card size="sm">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="flex items-center gap-2 text-base">
+                                    <BotIcon className="size-4" />
+                                    Ask AI
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-sm text-muted-foreground">
+                                    Use the chat button in the bottom-right corner for policy Q&amp;A grounded in
+                                    indexed HR documents.
+                                </p>
+                            </CardContent>
+                        </Card>
                         {employee.attendanceSummary ? (
                             <Card size="sm">
                                 <CardHeader className="pb-2">

@@ -81,6 +81,11 @@ export const AUDIT_ACTIONS = [
     "OFFBOARDING_TASK_UPDATED",
     "OFFBOARDING_COMPLETED",
     "OFFBOARDING_CANCELLED",
+    "AI_POLICY_DOCUMENT_UPLOADED",
+    "AI_POLICY_DOCUMENT_REINDEXED",
+    "AI_POLICY_DOCUMENT_ARCHIVED",
+    "AI_POLICY_DOCUMENT_DELETED",
+    "AI_ASSISTANT_ASKED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -167,4 +172,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
     OFFBOARDING_TASK_UPDATED: "Offboarding task updated",
     OFFBOARDING_COMPLETED: "Offboarding completed",
     OFFBOARDING_CANCELLED: "Offboarding cancelled",
+    AI_POLICY_DOCUMENT_UPLOADED: "AI policy document uploaded",
+    AI_POLICY_DOCUMENT_REINDEXED: "AI policy document reindexed",
+    AI_POLICY_DOCUMENT_ARCHIVED: "AI policy document archived",
+    AI_POLICY_DOCUMENT_DELETED: "AI policy document deleted",
+    AI_ASSISTANT_ASKED: "AI assistant asked",
 };

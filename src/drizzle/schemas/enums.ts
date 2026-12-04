@@ -19,6 +19,7 @@ import {
     ONBOARDING_TASK_STATUSES,
 } from "../../features/employees/constants";
 import { HELPDESK_CATEGORIES, HELPDESK_PRIORITIES, HELPDESK_STATUSES } from "../../features/helpdesk/constants";
+import { AI_DOCUMENT_STATUSES, AI_MESSAGE_ROLES } from "../../features/ai-assistant/constants";
 import { OFFBOARDING_CASE_STATUSES } from "../../features/offboarding/constants";
 import { PAYROLL_PERIOD_STATUSES, PAYSLIP_STATUSES } from "../../features/payroll/constants";
 import {
@@ -59,3 +60,5 @@ export const performanceCycleStatusEnum = pgEnum("performance_cycle_status", PER
 export const goalStatusEnum = pgEnum("goal_status", GOAL_STATUSES);
 export const performanceReviewStatusEnum = pgEnum("performance_review_status", PERFORMANCE_REVIEW_STATUSES);
 export const offboardingCaseStatusEnum = pgEnum("offboarding_case_status", OFFBOARDING_CASE_STATUSES);
+export const aiDocumentStatusEnum = pgEnum("ai_document_status", AI_DOCUMENT_STATUSES);
+export const aiMessageRoleEnum = pgEnum("ai_message_role", AI_MESSAGE_ROLES);

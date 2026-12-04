@@ -160,9 +160,10 @@ messages never echo secret values. See `.env.example`.
 ## Project status
 
 Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service), 9 (manager and HR tools) and 10 (helpdesk, assets,
-performance, offboarding) are complete. See the phase list in the original brief for the build order; each module
-adds its own schema, permissions, tests and navigation entry together.
+(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service), 9 (manager and HR tools), 10 (helpdesk, assets,
+performance, offboarding) and 11 (AI RAG / Geneza AI HR Assistant) are complete. Phase 12 has not been started. See
+the phase list in the original brief for the build order; each module adds its own schema, permissions, tests and
+navigation entry together.
 
 ## Phase 8 — Employee self-service
 
@@ -212,3 +213,23 @@ No new database migration for Phase 9.
 
 Migration: `0015_phase10.sql`. Seed: `pnpm db:seed` (optional `--reset-phase10`, or `--reset-helpdesk` /
 `--reset-assets` / `--reset-performance`).
+
+## Phase 11 — AI RAG (Geneza AI HR Assistant)
+
+Policy Q&A over a **general HR policy corpus only** (not payslips, private employee docs, performance, or personal
+data).
+
+- **Ask AI** (floating bottom-right chat for `ai:ask`; full page still at `/ai`): grounded answers with citations,
+  empty/loading/error states. Soft in-memory rate limit per user. Not listed in the sidebar.
+- **AI policy library** (`/ai/manage`, `ai:manage-documents` for HR / SUPER_ADMIN): upload PDF/DOCX/TXT → extract →
+  chunk → embed → store; reindex / archive / delete.
+- **Providers**: Hugging Face Inference when `HF_API_TOKEN` is set; otherwise (and always in `NODE_ENV=test`) mock
+  embeddings (deterministic hash→vector) and stub answers that clearly say they are grounded only from retrieved
+  chunks. Document upload/indexing works without a token.
+- **Storage**: private keys under `ai-policies/{documentId}/…` in `STORAGE_DIR` (`/storage/` in `.gitignore`).
+- **Embeddings**: jsonb float[384] (MiniLM-L6-v2 dims) for Postgres + PGlite portability. Migration enables
+  `CREATE EXTENSION vector` when available (Docker pgvector image); retrieval uses JS cosine similarity so Vitest /
+  PGlite work without the extension. Optional SQL `<=>` can be added later on real Postgres.
+
+Migration: `0016_ai_rag.sql`. Seed: `pnpm db:seed` (optional `--reset-ai`) loads 1–2 short INDEXED policy snippets
+with mock embeddings so chat works without Hugging Face.

@@ -123,6 +123,15 @@ describe("role permission matrix", () => {
         expect(hr.has("asset:manage")).toBe(true);
         expect(hr.has("performance:manage")).toBe(true);
     });
+
+    it("grants phase 11 AI ask to every employee and manage-documents to HR / super admin", () => {
+        for (const role of USER_ROLES) {
+            expect(getPermissionsForRoles([role]).has("ai:ask")).toBe(true);
+        }
+        expect(getPermissionsForRoles(["EMPLOYEE"]).has("ai:manage-documents")).toBe(false);
+        expect(getPermissionsForRoles(["HR"]).has("ai:manage-documents")).toBe(true);
+        expect(getPermissionsForRoles(["SUPER_ADMIN"]).has("ai:manage-documents")).toBe(true);
+    });
 });
 
 describe("hasPermission", () => {

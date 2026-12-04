@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
     poweredByHeader: false,
     reactStrictMode: true,
     // Keep pdfkit (and its AFM font paths) out of Turbopack so `__dirname` stays a real filesystem path.
-    serverExternalPackages: ["pdfkit"],
+    // mammoth / pdf-parse similarly prefer Node resolution for their native/worker deps.
+    serverExternalPackages: ["pdfkit", "mammoth", "pdf-parse"],
     async headers() {
         return [
             { source: "/:path*", headers: securityHeaders },

@@ -128,6 +128,12 @@ export const navSections: NavSection[] = [
                 permission: "announcement:manage",
             },
             { title: "Calendar", href: "/calendar", icon: CalendarDaysIcon },
+            {
+                title: "AI policy library",
+                href: "/ai/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "ai:manage-documents",
+            },
         ],
     },
     {

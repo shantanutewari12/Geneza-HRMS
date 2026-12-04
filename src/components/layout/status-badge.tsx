@@ -15,6 +15,7 @@ const TONE_BY_STATUS: Record<string, StatusTone> = {
     PRESENT: "success",
     DONE: "success",
     RETURNED: "success",
+    INDEXED: "success",
     // waiting on someone
     PENDING: "warning",
     SUBMITTED: "warning",
@@ -44,6 +45,8 @@ const TONE_BY_STATUS: Record<string, StatusTone> = {
     INACTIVE: "danger",
     TERMINATED: "danger",
     OVERDUE: "danger",
+    FAILED: "danger",
+    ARCHIVED: "neutral",
 };
 
 const TONE_CLASSES: Record<StatusTone, string> = {

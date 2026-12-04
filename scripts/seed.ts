@@ -11,12 +11,17 @@
  *      pnpm db:seed -- --reset-payroll (re-creates only the sample payroll periods and payslips)
  *      pnpm db:seed -- --reset-self-service (re-creates sample announcements and company events)
  *      pnpm db:seed -- --reset-phase10 (or --reset-helpdesk / --reset-assets / --reset-performance)
+ *      pnpm db:seed -- --reset-ai (re-creates sample indexed HR policy documents for Ask AI)
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
+    aiConversationsTable,
+    aiMessagesTable,
+    aiPolicyChunksTable,
+    aiPolicyDocumentsTable,
     announcementsTable,
     assetAssignmentsTable,
     assetsTable,
@@ -896,6 +901,104 @@ if (shantanuId && saurabhUser && existingCycles.length === 0) {
         });
     }
     console.warn("Seeded sample performance cycle, goal, and draft review.");
+}
+
+// Phase 11: sample HR policy corpus for Ask AI (mock embeddings; works without HF_API_TOKEN).
+const resetAi = process.argv.includes("--reset-ai");
+if (resetAi) {
+    await db.delete(aiMessagesTable);
+    await db.delete(aiConversationsTable);
+    await db.delete(aiPolicyChunksTable);
+    await db.delete(aiPolicyDocumentsTable);
+    console.warn("Removed existing development AI policy documents and conversations.");
+}
+
+const existingAiDocs = await db.select({ id: aiPolicyDocumentsTable.id }).from(aiPolicyDocumentsTable).limit(1);
+if (saurabhUser && existingAiDocs.length === 0) {
+    const { chunkPolicyText } = await import("@/server/ai/chunk");
+    const { mockEmbedText } = await import("@/server/ai/providers/mock");
+    const storageRoot = serverEnv.STORAGE_DIR;
+
+    const policies: { title: string; description: string; body: string }[] = [
+        {
+            title: "Leave policy (snippet)",
+            description: "Seeded casual / sick leave entitlements for Ask AI demos.",
+            body: [
+                "LEAVE POLICY",
+                "",
+                "Casual leave",
+                "Employees are entitled to 12 days of casual leave per calendar year.",
+                "Casual leave may be taken in half-day increments with manager approval.",
+                "",
+                "Sick leave",
+                "Employees are entitled to 10 days of sick leave per calendar year.",
+                "Sick leave of more than two consecutive days may require a medical certificate.",
+                "",
+                "Carry forward",
+                "Unused casual leave does not carry forward. Unused sick leave may carry forward up to 5 days.",
+            ].join("\n"),
+        },
+        {
+            title: "Holiday policy (snippet)",
+            description: "Seeded public holiday rules for Ask AI demos.",
+            body: [
+                "HOLIDAY POLICY",
+                "",
+                "Public holidays",
+                "Geneza observes national and regional public holidays published on the company calendar.",
+                "Employees are not required to work on declared public holidays unless scheduled for essential coverage.",
+                "",
+                "Floating holidays",
+                "Each employee may take 2 floating holidays per year for cultural or personal observances.",
+                "Floating holidays must be requested at least 7 days in advance and approved by the manager.",
+                "",
+                "Working on a holiday",
+                "If an employee is required to work on a public holiday, compensatory off should be granted within 30 days.",
+            ].join("\n"),
+        },
+    ];
+
+    for (const policy of policies) {
+        const documentId = randomUUID();
+        const fileName = `${policy.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt`;
+        const fileKey = `ai-policies/${documentId}/${randomUUID()}.txt`;
+        const absolute = path.resolve(storageRoot, ...fileKey.split("/"));
+        await mkdir(path.dirname(absolute), { recursive: true });
+        await writeFile(absolute, policy.body, "utf8");
+
+        await db.insert(aiPolicyDocumentsTable).values({
+            id: documentId,
+            title: policy.title,
+            description: policy.description,
+            fileKey,
+            fileName,
+            fileSize: Buffer.byteLength(policy.body, "utf8"),
+            contentType: "text/plain",
+            status: "INDEXED",
+            chunkCount: 0,
+            uploadedByUserId: saurabhUser.id,
+            indexedAt: new Date(),
+        });
+
+        const chunks = chunkPolicyText(policy.body);
+        if (chunks.length > 0) {
+            await db.insert(aiPolicyChunksTable).values(
+                chunks.map((chunk) => ({
+                    documentId,
+                    chunkIndex: chunk.chunkIndex,
+                    content: chunk.content,
+                    heading: chunk.heading,
+                    tokenEstimate: chunk.tokenEstimate,
+                    embedding: mockEmbedText(chunk.content),
+                })),
+            );
+            await db
+                .update(aiPolicyDocumentsTable)
+                .set({ chunkCount: chunks.length, updatedAt: new Date() })
+                .where(eq(aiPolicyDocumentsTable.id, documentId));
+        }
+    }
+    console.warn("Seeded sample INDEXED HR policy documents for Ask AI (mock embeddings).");
 }
 
 console.warn("\nDevelopment accounts (sign in with the email):");
