@@ -64,7 +64,7 @@ export const getOrgChartAction = secureAction({
 
 /** Pickers for reporting manager, team lead, buddy and department head. */
 export const getEmployeeOptionsAction = secureAction({
-    permission: ["employee:manage", "department:manage"],
+    permission: ["employee:manage", "department:manage", "payroll:manage", "payroll:view:all"],
     schema: z.object({}),
     handler: () => listEmployeeOptions(),
 });

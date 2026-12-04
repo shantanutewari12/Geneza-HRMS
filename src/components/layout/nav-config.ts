@@ -13,6 +13,7 @@ import {
     UserRoundIcon,
     UsersIcon,
     UsersRoundIcon,
+    WalletIcon,
     type LucideIcon,
 } from "lucide-react";
 import type { PermissionType } from "@/server/access-control/permissions";
@@ -96,6 +97,18 @@ export const navSections: NavSection[] = [
                 href: "/timesheet/manage",
                 icon: SlidersHorizontalIcon,
                 permission: "timesheet:manage",
+            },
+        ],
+    },
+    {
+        label: "Payroll",
+        items: [
+            { title: "My payslips", href: "/payroll", icon: WalletIcon, permission: "payroll:view:self" },
+            {
+                title: "Payroll admin",
+                href: "/payroll/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "payroll:manage",
             },
         ],
     },

@@ -122,6 +122,23 @@ double quotes and 120 columns.
 - Dashboard shows the current open period status and logged minutes. Seed with `pnpm db:seed`
   (`--reset-timesheet` rebuilds sample periods, projects and entries).
 
+## Payroll
+
+- Monthly **payroll periods** (`OPEN` / `CLOSED`) with auto labels (`MMM YYYY`, e.g. `Dec 2026`). Unique per
+  year+month. Closing a period blocks new creates and edits; unpublish is only allowed while the period is open.
+- **Payslips** store structured amounts (gross, net, basic, HRA, allowances, deductions, bonus, ex-gratia). Entering
+  amounts **generates** a Geneza-format PDF (pdfkit) — no file upload. PDFs are stored privately under `STORAGE_DIR`
+  (`payslips/{employeeId}/{periodId}/{uuid}.pdf`, download name `GENEZA_{employeeCode}_{YYYYMM}.pdf`). Never served via
+  public/static routes — download only through `/api/payroll/payslips/[id]/download` after permission checks (audited).
+- Flow: payroll admin opens a period → enters amounts to create a draft PDF → can update drafts → publish (idempotent) →
+  optionally unpublish while open. Employees see only their **published** slips at `/payroll` (monthly/annual
+  history + PDF download). Admin UI: `/payroll/manage`.
+- Permissions: `payroll:view:self` (all employees), `payroll:view:all` / `payroll:manage` / `payroll:publish` only on
+  `PAYROLL_ADMIN` (HR and SUPER_ADMIN deliberately do not get payroll manage/publish). Creates/downloads are
+  `LIVE_ONLY` (never queued offline). Generated PDFs are validated with MIME + `%PDF` magic bytes (max 5 MB).
+- Seed: `pnpm db:seed` (or `--reset-payroll`) creates a closed Oct 2026 period with a published sample for
+  `shantanu@geneza.test` and an open Nov 2026 period. Sign in as `anand.mani@geneza.test` for payroll admin.
+
 ## Testing
 
 Automated tests run against PGlite (in-process Postgres) using the real migrations, so no database server is needed:
@@ -143,5 +160,5 @@ messages never echo secret values. See `.env.example`.
 ## Project status
 
 Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave) and 6 (timesheets) are complete. See the phase list in the original brief for the build order; each module
-adds its own schema, permissions, tests and navigation entry together.
+(leave), 6 (timesheets) and 7 (payroll) are complete. See the phase list in the original brief for the build order;
+each module adds its own schema, permissions, tests and navigation entry together.

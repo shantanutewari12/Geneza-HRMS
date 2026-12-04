@@ -2,6 +2,7 @@ import { DatabaseIcon, ServerIcon } from "lucide-react";
 import { DataCard } from "@/components/layout/data-card";
 import { PunchCard } from "@/features/attendance/components/punch-card";
 import { LeaveSnapshot } from "@/features/leave/components/leave-snapshot";
+import { PayrollSnapshot } from "@/features/payroll/components/payroll-snapshot";
 import { TimesheetSnapshot } from "@/features/timesheets/components/timesheet-snapshot";
 import { requireActor } from "@/server/access-control/guards";
 import { getDatabaseHealth } from "@/server/database/health-probe";
@@ -28,6 +29,7 @@ export default async function DashboardPage() {
                     <div className="grid gap-4">
                         <LeaveSnapshot />
                         <TimesheetSnapshot />
+                        <PayrollSnapshot />
                     </div>
                 </div>
             ) : null}

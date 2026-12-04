@@ -8,15 +8,20 @@
  *      pnpm db:seed -- --reset-attendance (re-creates only the sample punches and correction requests)
  *      pnpm db:seed -- --reset-leave (re-creates only the sample leave requests)
  *      pnpm db:seed -- --reset-timesheet (re-creates only the sample timesheets)
+ *      pnpm db:seed -- --reset-payroll (re-creates only the sample payroll periods and payslips)
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { sql } from "drizzle-orm";
 import { departmentsTable, designationsTable, employeesTable } from "@/drizzle/schemas";
+import { serverEnv } from "@/data/env/server";
 import type { UserRole } from "@/features/auth/constants";
 import { addDays, istDateKey, istInstant, istWeekday } from "@/features/attendance/utils/ist";
 import { createEmployeeSchema } from "@/features/employees/schemas";
 import { SAMPLE_LEAVE_TYPES } from "@/features/leave/constants";
 import { createLeaveTypeSchema } from "@/features/leave/schemas";
+import { buildPayrollPeriodLabel } from "@/features/payroll/utils/payroll-format";
 import { SAMPLE_TIMESHEET_GROUPS } from "@/features/timesheets/constants";
 import { buildPeriodLabel } from "@/features/timesheets/utils/period-label";
 import { updateDepartmentSchema } from "@/features/organization/schemas";
@@ -27,7 +32,7 @@ import {
     insertPunch,
     listPunchesForEmployees,
 } from "@/server/database/data-store/attendance";
-import { findEmployeeByWorkEmail, updateEmployeeRow } from "@/server/database/data-store/employees";
+import { findEmployeeById, findEmployeeByWorkEmail, updateEmployeeRow } from "@/server/database/data-store/employees";
 import {
     findLeaveTypeByCode,
     insertLeaveRequest,
@@ -35,7 +40,20 @@ import {
     listLeaveRequestRows,
 } from "@/server/database/data-store/leave";
 import { listOnboardingTasks } from "@/server/database/data-store/onboarding";
-import { listDepartments, listDesignations } from "@/server/database/data-store/organization";
+import {
+    findDepartmentById,
+    findDesignationById,
+    listDepartments,
+    listDesignations,
+} from "@/server/database/data-store/organization";
+import {
+    findPayrollPeriodByYearMonth,
+    findPayslipByEmployeePeriod,
+    insertPayrollPeriod,
+    insertPayslip,
+    updatePayrollPeriodRow,
+} from "@/server/database/data-store/payroll";
+import { buildPayslipFileName, generatePayslipPdf } from "@/server/services/payslip-pdf";
 import {
     findPeriodByDates,
     findTimesheetByEmployeePeriod,
@@ -508,7 +526,8 @@ if (existingGroups.length === 0) {
 }
 const groups = await listGroupRows({ activeOnly: true });
 const platformGroup = groups.find((group: { name: string }) => group.name === "Platform") ?? groups[0];
-const clientGroup = groups.find((group: { name: string }) => group.name === "Client delivery") ?? groups[1] ?? platformGroup;
+const clientGroup =
+    groups.find((group: { name: string }) => group.name === "Client delivery") ?? groups[1] ?? platformGroup;
 if (!platformGroup) throw new Error("Seed expects at least one timesheet project.");
 
 if (
@@ -587,6 +606,105 @@ if (
     });
     await recalcTimesheetTotalMinutes(rejected.id);
     console.warn("Seeded sample timesheet periods, projects and entries.");
+}
+
+// One closed period with a published payslip for shantanu, plus one open period for uploads.
+if (process.argv.includes("--reset-payroll")) {
+    await db.execute(sql`
+        delete from payslips
+        where employee_id in (select id from employees where work_email like '%@geneza.test')
+    `);
+    await db.execute(sql`delete from payroll_periods`);
+    console.warn("Removed existing development payroll periods and payslips.");
+}
+
+const anandUser = await findUserByEmail("anand.mani@geneza.test");
+const closedYear = 2026;
+const closedMonth = 10;
+const openYear = 2026;
+const openMonth = 11;
+
+async function ensurePayrollPeriod(year: number, month: number, status: "OPEN" | "CLOSED") {
+    const existing = await findPayrollPeriodByYearMonth(year, month);
+    if (existing) return existing;
+    return insertPayrollPeriod({
+        year,
+        month,
+        label: buildPayrollPeriodLabel(year, month),
+        status,
+    });
+}
+
+let closedPayrollPeriod = await ensurePayrollPeriod(closedYear, closedMonth, "CLOSED");
+if (closedPayrollPeriod.status !== "CLOSED") {
+    closedPayrollPeriod = (await updatePayrollPeriodRow(closedPayrollPeriod.id, { status: "CLOSED" }))!;
+}
+const openPayrollPeriod = await ensurePayrollPeriod(openYear, openMonth, "OPEN");
+
+if (shantanuId && anandUser && !(await findPayslipByEmployeePeriod(shantanuId, closedPayrollPeriod.id))) {
+    const employee = await findEmployeeById(shantanuId);
+    if (!employee) throw new Error("Expected seeded shantanu employee.");
+    const department = employee.departmentId ? await findDepartmentById(employee.departmentId) : null;
+    const designation = employee.designationId ? await findDesignationById(employee.designationId) : null;
+    const sampleAmounts = {
+        currency: "INR",
+        gross: 120000,
+        net: 95000,
+        basic: 60000,
+        hra: 24000,
+        allowances: 16000,
+        deductions: 25000,
+        bonus: 10000,
+        exGratia: 0,
+        notes: "Sample published payslip for development.",
+    };
+    const samplePdf = await generatePayslipPdf({
+        employee: {
+            employeeCode: employee.employeeCode,
+            fullName: [employee.firstName, employee.lastName].filter(Boolean).join(" "),
+            departmentName: department?.name ?? null,
+            designationName: designation?.name ?? null,
+            city: employee.city,
+            workLocation: employee.workLocation,
+        },
+        period: {
+            year: closedPayrollPeriod.year,
+            month: closedPayrollPeriod.month,
+            label: closedPayrollPeriod.label,
+        },
+        amounts: sampleAmounts,
+    });
+    const fileName = buildPayslipFileName(employee.employeeCode, closedPayrollPeriod.year, closedPayrollPeriod.month);
+    const fileKey = `payslips/${shantanuId}/${closedPayrollPeriod.id}/${randomUUID()}.pdf`;
+    const absolute = path.resolve(serverEnv.STORAGE_DIR, fileKey);
+    await mkdir(path.dirname(absolute), { recursive: true });
+    await writeFile(absolute, samplePdf);
+
+    await insertPayslip({
+        employeeId: shantanuId,
+        periodId: closedPayrollPeriod.id,
+        status: "PUBLISHED",
+        currency: sampleAmounts.currency,
+        gross: sampleAmounts.gross,
+        net: sampleAmounts.net,
+        basic: sampleAmounts.basic,
+        hra: sampleAmounts.hra,
+        allowances: sampleAmounts.allowances,
+        deductions: sampleAmounts.deductions,
+        bonus: sampleAmounts.bonus,
+        exGratia: sampleAmounts.exGratia,
+        notes: sampleAmounts.notes,
+        fileKey,
+        fileName,
+        fileSize: samplePdf.byteLength,
+        contentType: "application/pdf",
+        uploadedByUserId: anandUser.id,
+        publishedAt: new Date(),
+        publishedByUserId: anandUser.id,
+    });
+    console.warn(
+        `Seeded payroll periods (${closedPayrollPeriod.label} closed + ${openPayrollPeriod.label} open) and a published payslip for shantanu.`,
+    );
 }
 
 console.warn("\nDevelopment accounts (sign in with the email):");

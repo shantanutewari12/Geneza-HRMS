@@ -94,7 +94,8 @@ export function SelectField<T extends FieldValues>({
                 <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor={fieldId(name)}>{label}</FieldLabel>
                     <Select
-                        value={field.value ?? (noneLabel ? NONE : null)}
+                        // Empty string must not stay as the value: Base UI then matches no item and the trigger looks blank.
+                        value={field.value ? field.value : noneLabel ? NONE : null}
                         items={items}
                         disabled={disabled}
                         onValueChange={(value) => field.onChange(value === NONE ? null : value)}
@@ -104,7 +105,7 @@ export function SelectField<T extends FieldValues>({
                         </SelectTrigger>
                         <SelectContent>
                             {items.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
+                                <SelectItem key={item.value} value={item.value} label={item.label}>
                                     {item.label}
                                 </SelectItem>
                             ))}

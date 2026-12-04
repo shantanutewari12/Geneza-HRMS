@@ -118,6 +118,23 @@ describe("navigation per company role", () => {
     });
 });
 
+describe("payroll navigation per role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("shows my payslips to every employee and payroll admin only to PAYROLL_ADMIN", () => {
+        for (const role of ["EMPLOYEE", "TEAM_LEAD", "MANAGER", "CTO", "PAYROLL_ADMIN", "HR", "SUPER_ADMIN"] as const) {
+            expect(visible(role)).toContain("My payslips");
+        }
+        expect(visible("PAYROLL_ADMIN")).toContain("Payroll admin");
+        for (const role of ["EMPLOYEE", "HR", "SUPER_ADMIN", "MANAGER", "CTO"] as const) {
+            expect(visible(role)).not.toContain("Payroll admin");
+        }
+    });
+});
+
 describe("attendance navigation per role", () => {
     const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
         filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>

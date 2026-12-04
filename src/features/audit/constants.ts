@@ -38,6 +38,13 @@ export const AUDIT_ACTIONS = [
     "TIMESHEET_PERIOD_CLOSED",
     "TIMESHEET_GROUP_CREATED",
     "TIMESHEET_GROUP_UPDATED",
+    "PAYROLL_PERIOD_CREATED",
+    "PAYROLL_PERIOD_CLOSED",
+    "PAYSLIP_UPLOADED",
+    "PAYSLIP_UPDATED",
+    "PAYSLIP_PUBLISHED",
+    "PAYSLIP_UNPUBLISHED",
+    "PAYSLIP_DOWNLOADED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -81,4 +88,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
     TIMESHEET_PERIOD_CLOSED: "Timesheet period closed",
     TIMESHEET_GROUP_CREATED: "Timesheet project created",
     TIMESHEET_GROUP_UPDATED: "Timesheet project updated",
+    PAYROLL_PERIOD_CREATED: "Payroll period created",
+    PAYROLL_PERIOD_CLOSED: "Payroll period closed",
+    PAYSLIP_UPLOADED: "Payslip uploaded",
+    PAYSLIP_UPDATED: "Payslip updated",
+    PAYSLIP_PUBLISHED: "Payslip published",
+    PAYSLIP_UNPUBLISHED: "Payslip unpublished",
+    PAYSLIP_DOWNLOADED: "Payslip downloaded",
 };
