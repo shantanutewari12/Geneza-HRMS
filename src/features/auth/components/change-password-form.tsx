@@ -56,9 +56,7 @@ export function ChangePasswordForm() {
                                     aria-invalid={fieldState.invalid}
                                 />
                                 {name === "newPassword" ? (
-                                    <FieldDescription>
-                                        At least 10 characters with upper and lower case letters and a number.
-                                    </FieldDescription>
+                                    <FieldDescription>At least 6 characters.</FieldDescription>
                                 ) : null}
                                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                             </Field>

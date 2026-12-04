@@ -1,6 +1,5 @@
 import "server-only";
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import {
     ALLOWED_AI_POLICY_CONTENT_TYPES,
     MAX_AI_POLICY_FILE_BYTES,
@@ -81,6 +80,9 @@ export async function extractTextFromPolicyFile(file: { buffer: Buffer; contentT
     const mime = normalizeMime(file.contentType);
 
     if (mime === "application/pdf") {
+        // Load pdf-parse only when a PDF is actually being indexed. Its Node/browser shims can break cold starts on
+        // hosts that do not provide DOM globals such as DOMMatrix.
+        const { PDFParse } = await import("pdf-parse");
         const parser = new PDFParse({ data: file.buffer });
         try {
             const result = await parser.getText();

@@ -2,20 +2,18 @@ import { describe, expect, it } from "vitest";
 import { changePasswordSchema, loginSchema, passwordSchema, updateUserRolesSchema } from "@/features/auth/schemas";
 
 describe("passwordSchema", () => {
-    it.each(["short1A", "alllowercase123", "ALLUPPERCASE123", "NoDigitsHereAtAll"])(
-        "rejects weak password %s",
-        (pw) => {
-            expect(passwordSchema.safeParse(pw).success).toBe(false);
-        },
-    );
+    it.each(["short", "12345"])("rejects passwords shorter than 6 characters: %s", (pw) => {
+        expect(passwordSchema.safeParse(pw).success).toBe(false);
+    });
 
-    it("accepts a password with length, mixed case and a digit", () => {
+    it("accepts simple 6+ character passwords", () => {
+        expect(passwordSchema.safeParse("123456").success).toBe(true);
         expect(passwordSchema.safeParse("Correct-Horse-9").success).toBe(true);
     });
 
     it("rejects passwords over 72 bytes because bcrypt silently truncates them", () => {
-        expect(passwordSchema.safeParse("Aa1" + "x".repeat(70)).success).toBe(false);
-        expect(passwordSchema.safeParse("Aa1" + "x".repeat(60)).success).toBe(true);
+        expect(passwordSchema.safeParse("123456" + "x".repeat(70)).success).toBe(false);
+        expect(passwordSchema.safeParse("123456" + "x".repeat(60)).success).toBe(true);
     });
 });
 

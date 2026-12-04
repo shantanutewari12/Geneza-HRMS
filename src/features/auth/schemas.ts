@@ -8,11 +8,8 @@ export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a
 /** Strength policy for NEW passwords only. Existing passwords are checked as-is at login. */
 export const passwordSchema = z
     .string()
-    .min(10, "Use at least 10 characters")
-    .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, "Use at most 72 characters")
-    .refine((value) => /[a-z]/.test(value), "Include a lowercase letter")
-    .refine((value) => /[A-Z]/.test(value), "Include an uppercase letter")
-    .refine((value) => /\d/.test(value), "Include a number");
+    .min(6, "Use at least 6 characters")
+    .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, "Use at most 72 characters");
 
 export const loginSchema = z.object({
     email: emailSchema,
