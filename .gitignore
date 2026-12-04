@@ -11,8 +11,8 @@ next-env.d.ts
 .env.*
 !.env.example
 
-# private file storage (payslips, employee documents)
-storage/
+# private file storage root (payslips, employee documents, photos) — not src/server/storage/
+/storage/
 
 # misc
 .DS_Store
