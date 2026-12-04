@@ -107,6 +107,33 @@ export const entryIdSchema = z.object({ entryId: z.uuid() });
 
 export const submitTimesheetSchema = z.object({ periodId: z.uuid() });
 
+const decisionNoteSchema = z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .transform((value) => (value ? value : null));
+
+export const decideTimesheetSchema = z
+    .object({
+        timesheetId: z.uuid(),
+        decision: z.enum(["APPROVE", "REJECT"]),
+        note: decisionNoteSchema,
+    })
+    .refine((value) => value.decision === "APPROVE" || (value.note !== null && value.note.length >= 3), {
+        message: "Say why the timesheet is being rejected",
+        path: ["note"],
+    });
+
+export const listTimesheetsForReviewSchema = z.object({
+    status: z.enum(["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"]).optional(),
+    periodId: z.uuid().optional(),
+    search: z.string().trim().max(100).optional(),
+    ...pagination,
+});
+
+export const timesheetIdSchema = z.object({ timesheetId: z.uuid() });
+
 export const listMyEntriesSchema = z.object({
     periodId: z.uuid(),
     ...pagination,
@@ -127,5 +154,7 @@ export type TimesheetEntryData = z.output<typeof timesheetEntrySchema>;
 export type UpdateTimesheetEntryInput = z.input<typeof updateTimesheetEntrySchema>;
 export type UpdateTimesheetEntryData = z.output<typeof updateTimesheetEntrySchema>;
 export type SubmitTimesheetInput = z.input<typeof submitTimesheetSchema>;
+export type DecideTimesheetInput = z.input<typeof decideTimesheetSchema>;
+export type ListTimesheetsForReviewInput = z.input<typeof listTimesheetsForReviewSchema>;
 export type ListMyEntriesInput = z.input<typeof listMyEntriesSchema>;
 export type ListPeriodsInput = z.input<typeof listPeriodsSchema>;

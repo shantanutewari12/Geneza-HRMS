@@ -24,14 +24,17 @@ import {
     createGroup,
     createPeriod,
     createTimesheetEntry,
+    decideTimesheet,
     getMyTimesheet,
     getTimesheetSnapshot,
     listGroups,
     listMyEntries,
+    listTimesheetsForReview,
     submitTimesheet,
     updateGroup,
     updateTimesheetEntry,
 } from "@/server/services/timesheets";
+import { decideTimesheetSchema } from "@/features/timesheets/schemas";
 
 let fx: OrgFixture;
 
@@ -307,5 +310,68 @@ describe("entries and submit", () => {
         expect(snapshot.period?.id).toBe(period.id);
         expect(snapshot.totalMinutes).toBe(516);
         expect(snapshot.status).toBe("DRAFT");
+    });
+});
+
+describe("timesheet approvals", () => {
+    it("lets a manager approve a submitted timesheet for a direct report", async () => {
+        const { hr, worker } = await team();
+        const manager = await person({ firstName: "Maya" }, ["EMPLOYEE", "MANAGER"]);
+        await updateEmployeeRow(worker.employee.id, { managerId: manager.employee.id });
+
+        const period = await openPeriod(hr);
+        const project = await makeProject(hr);
+        await createTimesheetEntry({ actor: worker.actor, input: entryInput(period.id, project.id) });
+        await submitTimesheet({ actor: worker.actor, periodId: period.id });
+
+        const queue = await listTimesheetsForReview({
+            actor: manager.actor,
+            filter: { status: "SUBMITTED" },
+        });
+        expect(queue.items).toHaveLength(1);
+        expect(queue.items[0]).toMatchObject({ canDecide: true, employeeId: worker.employee.id });
+
+        const decided = await decideTimesheet({
+            actor: manager.actor,
+            input: decideTimesheetSchema.parse({
+                timesheetId: queue.items[0]!.id,
+                decision: "APPROVE",
+            }),
+        });
+        expect(decided.status).toBe("APPROVED");
+
+        const logs = await listAuditLogs({ offset: 0, limit: 20 });
+        expect(logs.items.some((log) => log.action === "TIMESHEET_APPROVED")).toBe(true);
+    });
+
+    it("rejects with a note and blocks self-approval", async () => {
+        const { hr, worker } = await team();
+        const manager = await person({ firstName: "Maya" }, ["EMPLOYEE", "MANAGER"]);
+        await updateEmployeeRow(worker.employee.id, { managerId: manager.employee.id });
+
+        const period = await openPeriod(hr);
+        const project = await makeProject(hr);
+        await createTimesheetEntry({ actor: worker.actor, input: entryInput(period.id, project.id) });
+        const submitted = await submitTimesheet({ actor: worker.actor, periodId: period.id });
+
+        await expect(
+            decideTimesheet({
+                actor: worker.actor,
+                input: decideTimesheetSchema.parse({
+                    timesheetId: submitted.id,
+                    decision: "APPROVE",
+                }),
+            }),
+        ).rejects.toBeInstanceOf(ForbiddenError);
+
+        const rejected = await decideTimesheet({
+            actor: manager.actor,
+            input: decideTimesheetSchema.parse({
+                timesheetId: submitted.id,
+                decision: "REJECT",
+                note: "Missing project detail",
+            }),
+        });
+        expect(rejected.status).toBe("REJECTED");
     });
 });

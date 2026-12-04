@@ -160,6 +160,30 @@ describe("self-service navigation per role", () => {
     });
 });
 
+describe("manager and HR tools navigation per role", () => {
+    const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
+        filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>
+            section.items.map((item) => item.title),
+        );
+
+    it("hides approvals, team and most reports from plain employees", () => {
+        expect(visible("EMPLOYEE")).not.toContain("Approvals");
+        expect(visible("EMPLOYEE")).not.toContain("Team");
+        expect(visible("EMPLOYEE")).not.toContain("Reports");
+    });
+
+    it("shows approvals and team to leads and managers, and reports by scope", () => {
+        for (const role of ["TEAM_LEAD", "MANAGER", "CTO"] as const) {
+            expect(visible(role)).toEqual(expect.arrayContaining(["Approvals", "Team", "Reports"]));
+        }
+        expect(visible("HR")).toEqual(expect.arrayContaining(["Approvals", "Team", "Reports"]));
+        expect(visible("PAYROLL_ADMIN")).toContain("Reports");
+        expect(visible("PAYROLL_ADMIN")).not.toContain("Approvals");
+        expect(visible("SUPER_ADMIN")).toContain("Reports");
+        expect(visible("SUPER_ADMIN")).not.toContain("Approvals");
+    });
+});
+
 describe("attendance navigation per role", () => {
     const visible = (role: Parameters<typeof getPermissionsForRoles>[0][number]) =>
         filterNavSections(navSections, [...getPermissionsForRoles([role])]).flatMap((section) =>

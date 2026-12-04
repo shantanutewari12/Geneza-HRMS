@@ -1,8 +1,17 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
-import { timesheetEntriesTable, timesheetGroupsTable, timesheetPeriodsTable, timesheetsTable } from "@/drizzle/schemas";
+import { and, asc, count, desc, eq, gte, inArray, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+    employeesTable,
+    timesheetEntriesTable,
+    timesheetGroupsTable,
+    timesheetPeriodsTable,
+    timesheetsTable,
+} from "@/drizzle/schemas";
 import type { TimesheetPeriodStatus, TimesheetStatus } from "@/features/timesheets/constants";
 import { db, type Database, type Transaction } from "@/server/database/client";
+
+const likePattern = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+const fullNameSql = sql`concat_ws(' ', ${employeesTable.firstName}, ${employeesTable.lastName})`;
 
 type Executor = Database | Transaction;
 
@@ -369,6 +378,114 @@ export async function countEntriesForTimesheet(timesheetId: string, executor: Ex
         .select({ total: count() })
         .from(timesheetEntriesTable)
         .where(eq(timesheetEntriesTable.timesheetId, timesheetId));
+    return Number(row?.total ?? 0);
+}
+
+export type TimesheetReviewRow = {
+    id: string;
+    employeeId: string;
+    employeeCode: string;
+    employeeFirstName: string;
+    employeeLastName: string | null;
+    departmentId: string | null;
+    managerId: string | null;
+    teamLeadId: string | null;
+    periodId: string;
+    periodLabel: string;
+    periodStartDate: string;
+    periodEndDate: string;
+    periodStatus: TimesheetPeriodStatus;
+    status: TimesheetStatus;
+    submittedAt: Date | null;
+    totalMinutes: number;
+    createdAt: Date;
+};
+
+export async function listTimesheetsForReviewRows(
+    filter: {
+        scopeCondition: SQL;
+        excludeEmployeeId?: string | null;
+        status?: TimesheetStatus;
+        periodId?: string;
+        search?: string;
+        offset: number;
+        limit: number;
+    },
+    executor: Executor = db,
+): Promise<{ items: TimesheetReviewRow[]; total: number }> {
+    const conditions: (SQL | undefined)[] = [
+        filter.scopeCondition,
+        filter.excludeEmployeeId ? ne(timesheetsTable.employeeId, filter.excludeEmployeeId) : undefined,
+        filter.status ? eq(timesheetsTable.status, filter.status) : undefined,
+        filter.periodId ? eq(timesheetsTable.periodId, filter.periodId) : undefined,
+    ];
+    if (filter.search) {
+        const pattern = likePattern(filter.search);
+        conditions.push(or(sql`${fullNameSql} ilike ${pattern}`, sql`${employeesTable.employeeCode} ilike ${pattern}`));
+    }
+    const where = and(...conditions);
+
+    const [countRow] = await executor
+        .select({ total: count() })
+        .from(timesheetsTable)
+        .innerJoin(employeesTable, eq(employeesTable.id, timesheetsTable.employeeId))
+        .where(where);
+
+    const rows = await executor
+        .select({
+            id: timesheetsTable.id,
+            employeeId: timesheetsTable.employeeId,
+            employeeCode: employeesTable.employeeCode,
+            employeeFirstName: employeesTable.firstName,
+            employeeLastName: employeesTable.lastName,
+            departmentId: employeesTable.departmentId,
+            managerId: employeesTable.managerId,
+            teamLeadId: employeesTable.teamLeadId,
+            periodId: timesheetsTable.periodId,
+            periodLabel: timesheetPeriodsTable.label,
+            periodStartDate: timesheetPeriodsTable.startDate,
+            periodEndDate: timesheetPeriodsTable.endDate,
+            periodStatus: timesheetPeriodsTable.status,
+            status: timesheetsTable.status,
+            submittedAt: timesheetsTable.submittedAt,
+            totalMinutes: timesheetsTable.totalMinutes,
+            createdAt: timesheetsTable.createdAt,
+        })
+        .from(timesheetsTable)
+        .innerJoin(employeesTable, eq(employeesTable.id, timesheetsTable.employeeId))
+        .innerJoin(timesheetPeriodsTable, eq(timesheetPeriodsTable.id, timesheetsTable.periodId))
+        .where(where)
+        .orderBy(
+            sql`(${timesheetsTable.status} = 'SUBMITTED') desc`,
+            desc(timesheetsTable.submittedAt),
+            desc(timesheetsTable.createdAt),
+        )
+        .offset(filter.offset)
+        .limit(filter.limit);
+
+    return { items: rows, total: Number(countRow?.total ?? 0) };
+}
+
+export async function countTimesheetsByStatus(filter: {
+    scopeCondition: SQL;
+    excludeEmployeeId?: string | null;
+    status: TimesheetStatus;
+    periodIds?: readonly string[];
+}): Promise<number> {
+    const [row] = await db
+        .select({ total: count() })
+        .from(timesheetsTable)
+        .innerJoin(employeesTable, eq(employeesTable.id, timesheetsTable.employeeId))
+        .where(
+            and(
+                filter.scopeCondition,
+                eq(timesheetsTable.status, filter.status),
+                filter.excludeEmployeeId ? ne(timesheetsTable.employeeId, filter.excludeEmployeeId) : undefined,
+                filter.periodIds && filter.periodIds.length > 0
+                    ? inArray(timesheetsTable.periodId, [...filter.periodIds])
+                    : undefined,
+            ),
+        );
     return Number(row?.total ?? 0);
 }
 

@@ -4,10 +4,12 @@ import { z } from "zod";
 import {
     createGroupSchema,
     createPeriodSchema,
+    decideTimesheetSchema,
     entryIdSchema,
     listGroupsSchema,
     listMyEntriesSchema,
     listPeriodsSchema,
+    listTimesheetsForReviewSchema,
     periodIdSchema,
     periodQuerySchema,
     submitTimesheetSchema,
@@ -21,6 +23,7 @@ import {
     createGroup,
     createPeriod,
     createTimesheetEntry,
+    decideTimesheet,
     getMyTimesheet,
     getTimesheetEntry,
     getTimesheetSnapshot,
@@ -28,11 +31,19 @@ import {
     listMyEntries,
     listOpenPeriodsForEmployee,
     listPeriods,
+    listTimesheetsForReview,
     removeTimesheetEntry,
     submitTimesheet,
     updateGroup,
     updateTimesheetEntry,
 } from "@/server/services/timesheets";
+
+const TIMESHEET_APPROVE = [
+    "timesheet:approve:delegated",
+    "timesheet:approve:team",
+    "timesheet:approve:department",
+    "timesheet:approve:all",
+] as const;
 
 export const getOpenPeriodsAction = secureAction({
     permission: "timesheet:view:self",
@@ -142,5 +153,20 @@ export const updateGroupAction = secureAction({
     handler: async ({ actor, input }) => {
         const group = await updateGroup({ actor, input });
         return { groupId: group.id };
+    },
+});
+
+export const getTimesheetsForReviewAction = secureAction({
+    permission: TIMESHEET_APPROVE,
+    schema: listTimesheetsForReviewSchema,
+    handler: ({ actor, input }) => listTimesheetsForReview({ actor, filter: input }),
+});
+
+export const decideTimesheetAction = secureAction({
+    permission: TIMESHEET_APPROVE,
+    schema: decideTimesheetSchema,
+    handler: async ({ actor, input }) => {
+        const sheet = await decideTimesheet({ actor, input });
+        return { timesheetId: sheet.id, status: sheet.status };
     },
 });

@@ -425,6 +425,72 @@ export async function countPendingLeaveRequests(filter: {
     return row?.total ?? 0;
 }
 
+export async function summariseLeaveRequests(filter: {
+    scopeCondition: SQL;
+    from?: string;
+    to?: string;
+    year?: number;
+}): Promise<{
+    byStatus: { status: LeaveStatus; count: number; days: number }[];
+    byType: { leaveTypeId: string; leaveTypeCode: string; leaveTypeName: string; count: number; days: number }[];
+}> {
+    const rangeConditions: (SQL | undefined)[] = [filter.scopeCondition];
+    if (filter.from && filter.to) {
+        rangeConditions.push(
+            lte(leaveRequestsTable.startDate, filter.to),
+            gte(leaveRequestsTable.endDate, filter.from),
+        );
+    } else if (filter.year !== undefined) {
+        rangeConditions.push(
+            gte(leaveRequestsTable.startDate, `${filter.year}-01-01`),
+            lte(leaveRequestsTable.startDate, `${filter.year}-12-31`),
+        );
+    }
+    const where = and(...rangeConditions);
+
+    const [byStatus, byType] = await Promise.all([
+        db
+            .select({
+                status: leaveRequestsTable.status,
+                total: count(),
+                days: sql<number>`coalesce(sum(${leaveRequestsTable.days}), 0)::float`,
+            })
+            .from(leaveRequestsTable)
+            .innerJoin(employeesTable, eq(employeesTable.id, leaveRequestsTable.employeeId))
+            .where(where)
+            .groupBy(leaveRequestsTable.status),
+        db
+            .select({
+                leaveTypeId: leaveTypesTable.id,
+                leaveTypeCode: leaveTypesTable.code,
+                leaveTypeName: leaveTypesTable.name,
+                total: count(),
+                days: sql<number>`coalesce(sum(${leaveRequestsTable.days}), 0)::float`,
+            })
+            .from(leaveRequestsTable)
+            .innerJoin(employeesTable, eq(employeesTable.id, leaveRequestsTable.employeeId))
+            .innerJoin(leaveTypesTable, eq(leaveTypesTable.id, leaveRequestsTable.leaveTypeId))
+            .where(where)
+            .groupBy(leaveTypesTable.id, leaveTypesTable.code, leaveTypesTable.name)
+            .orderBy(asc(leaveTypesTable.name)),
+    ]);
+
+    return {
+        byStatus: byStatus.map((row) => ({
+            status: row.status,
+            count: Number(row.total),
+            days: Number(row.days),
+        })),
+        byType: byType.map((row) => ({
+            leaveTypeId: row.leaveTypeId,
+            leaveTypeCode: row.leaveTypeCode,
+            leaveTypeName: row.leaveTypeName,
+            count: Number(row.total),
+            days: Number(row.days),
+        })),
+    };
+}
+
 // ---------------------------------------------------------------- people
 
 export type LeaveEmployee = {

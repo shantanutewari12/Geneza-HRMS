@@ -3,25 +3,32 @@ import { PostgresError } from "postgres";
 import { istDateKey } from "@/features/attendance/utils/ist";
 import type { TimesheetPeriodStatus, TimesheetStatus } from "@/features/timesheets/constants";
 import { EDITABLE_TIMESHEET_STATUSES } from "@/features/timesheets/constants";
+import { getEmployeeFullName } from "@/features/employees/constants";
 import type {
     CreateGroupData,
     CreatePeriodData,
+    DecideTimesheetInput,
     ListMyEntriesInput,
     ListPeriodsInput,
+    ListTimesheetsForReviewInput,
     TimesheetEntryData,
     UpdateGroupData,
     UpdateTimesheetEntryData,
 } from "@/features/timesheets/schemas";
+import { TIMESHEET_STATUS_LABELS } from "@/features/timesheets/constants";
 import { buildPeriodLabel } from "@/features/timesheets/utils/period-label";
 import { assertNoOverlap, minutesBetween, WorkHoursError } from "@/features/timesheets/utils/work-hours";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getTotalPages, normalizePagination } from "@/lib/pagination";
 import type { Actor } from "@/server/access-control/actor";
+import { canAccessEmployee, resolveEmployeeScope } from "@/server/access-control/employee-scope";
 import { db } from "@/server/database/client";
 import { writeAuditLog } from "@/server/database/data-store/audit-logs";
-import { findEmployeeByIdForUpdate } from "@/server/database/data-store/employees";
+import { employeeScopeCondition } from "@/server/database/data-store/employee-scope-filter";
+import { findEmployeeById, findEmployeeByIdForUpdate, listDirectory } from "@/server/database/data-store/employees";
 import {
     countEntriesForTimesheet,
+    countTimesheetsByStatus,
     deleteTimesheetEntry,
     findGroupById,
     findOpenPeriodContainingDate,
@@ -42,6 +49,7 @@ import {
     listOpenPeriods,
     listPeriodRows,
     listTimesheetEntriesPaged,
+    listTimesheetsForReviewRows,
     recalcTimesheetTotalMinutes,
     sumEntryMinutesByDate,
     updateGroupRow,
@@ -54,6 +62,13 @@ import {
     type TimesheetRecord,
 } from "@/server/database/data-store/timesheets";
 import { diffChanges } from "@/server/services/audit-utils";
+
+const TIMESHEET_APPROVE_PERMISSIONS = [
+    "timesheet:approve:delegated",
+    "timesheet:approve:team",
+    "timesheet:approve:department",
+    "timesheet:approve:all",
+] as const;
 
 type Clock = { now?: Date };
 
@@ -698,4 +713,178 @@ export async function getTimesheetSnapshot({ actor, now = new Date() }: { actor:
         totalMinutes,
         periodStatus: (period?.status ?? null) as TimesheetPeriodStatus | null,
     };
+}
+
+// ---------------------------------------------------------------- approvals
+
+function requireTimesheetApprove(actor: Actor) {
+    if (!TIMESHEET_APPROVE_PERMISSIONS.some((permission) => actor.permissions.has(permission))) {
+        throw new ForbiddenError("You do not approve timesheets.");
+    }
+}
+
+function timesheetApprovalBlock(
+    actor: Actor,
+    target: { employeeId: string; departmentId: string | null; managerId: string | null; teamLeadId: string | null },
+): string | null {
+    if (target.employeeId === actor.employeeId) return "You cannot decide your own timesheet.";
+    if (!canAccessEmployee(actor, target, "timesheet", "approve")) {
+        return "You are not an approver for this employee.";
+    }
+    return null;
+}
+
+export type ReviewTimesheetView = {
+    id: string;
+    employeeId: string;
+    employeeCode: string;
+    employeeName: string;
+    periodId: string;
+    periodLabel: string;
+    periodStartDate: string;
+    periodEndDate: string;
+    status: TimesheetStatus;
+    statusLabel: string;
+    submittedAt: string | null;
+    totalMinutes: number;
+    canDecide: boolean;
+    blockedReason: string | null;
+};
+
+export async function listTimesheetsForReview({
+    actor,
+    filter,
+}: {
+    actor: Actor;
+    filter: ListTimesheetsForReviewInput;
+}) {
+    requireTimesheetApprove(actor);
+    const { page, pageSize, offset } = normalizePagination(filter);
+    const scope = resolveEmployeeScope(actor, "timesheet", "approve");
+    const { items, total } = await listTimesheetsForReviewRows({
+        offset,
+        limit: pageSize,
+        scopeCondition: employeeScopeCondition(scope),
+        excludeEmployeeId: actor.employeeId,
+        status: filter.status ?? "SUBMITTED",
+        periodId: filter.periodId,
+        search: filter.search || undefined,
+    });
+    const rows: ReviewTimesheetView[] = items.map((row) => {
+        const target = {
+            employeeId: row.employeeId,
+            departmentId: row.departmentId,
+            managerId: row.managerId,
+            teamLeadId: row.teamLeadId,
+        };
+        const block = row.status === "SUBMITTED" ? timesheetApprovalBlock(actor, target) : null;
+        return {
+            id: row.id,
+            employeeId: row.employeeId,
+            employeeCode: row.employeeCode,
+            employeeName: getEmployeeFullName({
+                firstName: row.employeeFirstName,
+                lastName: row.employeeLastName,
+            }),
+            periodId: row.periodId,
+            periodLabel: row.periodLabel,
+            periodStartDate: row.periodStartDate,
+            periodEndDate: row.periodEndDate,
+            status: row.status,
+            statusLabel: TIMESHEET_STATUS_LABELS[row.status],
+            submittedAt: row.submittedAt?.toISOString() ?? null,
+            totalMinutes: row.totalMinutes,
+            canDecide: row.status === "SUBMITTED" && block === null,
+            blockedReason: block,
+        };
+    });
+    return { items: rows, total, page, pageSize, totalPages: getTotalPages(total, pageSize) };
+}
+
+export async function countPendingTimesheetApprovals({ actor }: { actor: Actor }): Promise<number> {
+    if (!TIMESHEET_APPROVE_PERMISSIONS.some((permission) => actor.permissions.has(permission))) return 0;
+    const scope = resolveEmployeeScope(actor, "timesheet", "approve");
+    return countTimesheetsByStatus({
+        scopeCondition: employeeScopeCondition(scope),
+        excludeEmployeeId: actor.employeeId,
+        status: "SUBMITTED",
+    });
+}
+
+/** People in the caller's view scope who still need to submit for open periods. */
+export async function countOpenTimesheetWorkload({ actor }: { actor: Actor }): Promise<number> {
+    const canView = (["timesheet:view:team", "timesheet:view:department", "timesheet:view:all"] as const).some((p) =>
+        actor.permissions.has(p),
+    );
+    if (!canView) return 0;
+
+    const open = await listOpenPeriods();
+    if (open.length === 0) return 0;
+
+    const scope = resolveEmployeeScope(actor, "timesheet", "view");
+    // Drop self from the workload view so managers don't count their own draft.
+    const scoped = {
+        ...scope,
+        selfEmployeeId: null as string | null,
+    };
+    const { items: people } = await listDirectory({
+        offset: 0,
+        limit: 2000,
+        excludeExited: true,
+        scopeCondition: employeeScopeCondition(scoped),
+    });
+    if (people.length === 0) return 0;
+
+    let missing = 0;
+    for (const person of people) {
+        if (person.id === actor.employeeId) continue;
+        for (const period of open) {
+            const sheet = await findTimesheetByEmployeePeriod(person.id, period.id);
+            if (!sheet || sheet.status === "DRAFT" || sheet.status === "REJECTED") missing += 1;
+        }
+    }
+    return missing;
+}
+
+export async function decideTimesheet({ actor, input }: { actor: Actor; input: DecideTimesheetInput }) {
+    requireTimesheetApprove(actor);
+    return db.transaction(async (tx) => {
+        const sheet = await findTimesheetForUpdate(input.timesheetId, tx);
+        if (!sheet) throw new NotFoundError("Timesheet not found.");
+        const employee = await findEmployeeById(sheet.employeeId, tx);
+        if (!employee) throw new NotFoundError("Employee not found.");
+
+        const block = timesheetApprovalBlock(actor, {
+            employeeId: employee.id,
+            departmentId: employee.departmentId,
+            managerId: employee.managerId,
+            teamLeadId: employee.teamLeadId,
+        });
+        if (block) throw new ForbiddenError(block);
+        if (sheet.status !== "SUBMITTED") {
+            throw new ConflictError("Only submitted timesheets can be decided.");
+        }
+
+        const status: TimesheetStatus = input.decision === "APPROVE" ? "APPROVED" : "REJECTED";
+        const updated =
+            (await updateTimesheetRow(sheet.id, { status }, tx)) ?? ({ ...sheet, status } satisfies TimesheetRecord);
+
+        await writeAuditLog(
+            {
+                actorUserId: actor.userId,
+                action: status === "APPROVED" ? "TIMESHEET_APPROVED" : "TIMESHEET_REJECTED",
+                entityType: "timesheet",
+                entityId: sheet.id,
+                before: { status: "SUBMITTED" },
+                after: {
+                    status,
+                    note: input.note ?? null,
+                    employeeId: sheet.employeeId,
+                    periodId: sheet.periodId,
+                },
+            },
+            tx,
+        );
+        return updated;
+    });
 }

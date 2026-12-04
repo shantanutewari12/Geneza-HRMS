@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { departmentsTable, designationsTable, employeesTable, usersTable } from "@/drizzle/schemas";
 import { formatEmployeeCode, type EmployeeStatus } from "@/features/employees/constants";
@@ -295,6 +295,79 @@ export async function countDirectReports(managerId: string, executor: Executor =
         .from(employeesTable)
         .where(and(eq(employeesTable.managerId, managerId), ne(employeesTable.status, "EXITED")));
     return row?.total ?? 0;
+}
+
+export async function countEmployeesMatching(filter: {
+    scopeCondition?: SQL;
+    status?: EmployeeStatus;
+    statuses?: readonly EmployeeStatus[];
+    joinedOnOrAfter?: string;
+    excludeExited?: boolean;
+    excludeEmployeeId?: string | null;
+}): Promise<number> {
+    const conditions: (SQL | undefined)[] = [
+        filter.scopeCondition,
+        filter.status ? eq(employeesTable.status, filter.status) : undefined,
+        filter.statuses && filter.statuses.length > 0
+            ? inArray(employeesTable.status, [...filter.statuses])
+            : undefined,
+        filter.joinedOnOrAfter ? gte(employeesTable.dateOfJoining, filter.joinedOnOrAfter) : undefined,
+        filter.excludeExited ? ne(employeesTable.status, "EXITED") : undefined,
+        filter.excludeEmployeeId ? ne(employeesTable.id, filter.excludeEmployeeId) : undefined,
+    ];
+    const [row] = await db
+        .select({ total: count() })
+        .from(employeesTable)
+        .where(and(...conditions));
+    return Number(row?.total ?? 0);
+}
+
+export async function countEmployeesByDepartment(filter: {
+    scopeCondition?: SQL;
+    excludeExited?: boolean;
+}): Promise<{ departmentId: string | null; departmentName: string; count: number }[]> {
+    const conditions: (SQL | undefined)[] = [
+        filter.scopeCondition,
+        filter.excludeExited ? ne(employeesTable.status, "EXITED") : undefined,
+    ];
+    const rows = await db
+        .select({
+            departmentId: employeesTable.departmentId,
+            departmentName: departmentsTable.name,
+            total: count(),
+        })
+        .from(employeesTable)
+        .leftJoin(departmentsTable, eq(departmentsTable.id, employeesTable.departmentId))
+        .where(and(...conditions))
+        .groupBy(employeesTable.departmentId, departmentsTable.name)
+        .orderBy(asc(departmentsTable.name));
+    return rows.map((row) => ({
+        departmentId: row.departmentId,
+        departmentName: row.departmentName ?? "Unassigned",
+        count: Number(row.total),
+    }));
+}
+
+export async function countEmployeesByStatus(filter: {
+    scopeCondition?: SQL;
+}): Promise<{ status: EmployeeStatus; count: number }[]> {
+    const rows = await db
+        .select({
+            status: employeesTable.status,
+            total: count(),
+        })
+        .from(employeesTable)
+        .where(filter.scopeCondition)
+        .groupBy(employeesTable.status);
+    return rows.map((row) => ({ status: row.status, count: Number(row.total) }));
+}
+
+export async function countIncompleteOnboardingEmployees(): Promise<number> {
+    const [row] = await db
+        .select({ total: count() })
+        .from(employeesTable)
+        .where(eq(employeesTable.status, "ONBOARDING"));
+    return Number(row?.total ?? 0);
 }
 
 export async function findEmployeesByIds(ids: readonly string[], executor: Executor = db) {

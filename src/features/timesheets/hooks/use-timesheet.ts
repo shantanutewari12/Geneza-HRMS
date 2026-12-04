@@ -2,9 +2,11 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { TimesheetStatus } from "@/features/timesheets/constants";
 import type {
     CreateGroupInput,
     CreatePeriodInput,
+    DecideTimesheetInput,
     TimesheetEntryInput,
     UpdateGroupInput,
     UpdateTimesheetEntryInput,
@@ -16,6 +18,7 @@ import {
     createGroupAction,
     createPeriodAction,
     createTimesheetEntryAction,
+    decideTimesheetAction,
     deleteTimesheetEntryAction,
     getGroupsAction,
     getMyEntriesAction,
@@ -23,6 +26,7 @@ import {
     getOpenPeriodsAction,
     getPeriodsAction,
     getTimesheetEntryAction,
+    getTimesheetsForReviewAction,
     getTimesheetSnapshotAction,
     submitTimesheetAction,
     updateGroupAction,
@@ -195,6 +199,32 @@ export function useUpdateGroup() {
         mutationFn: async (input: UpdateGroupInput) => unwrapAction(await updateGroupAction(input)),
         onSuccess: () => {
             toast.success("Project updated");
+            invalidate();
+        },
+        onError: (error) => toast.error(error.message),
+    });
+}
+
+export function useGetTimesheetsForReview(filter: {
+    status?: TimesheetStatus;
+    periodId?: string;
+    search?: string;
+    page: number;
+}) {
+    return useQuery({
+        queryKey: keys.withFilter({ view: "review", ...filter }),
+        queryFn: async () => unwrapAction(await getTimesheetsForReviewAction({ ...filter, pageSize: 10 })),
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function useDecideTimesheet() {
+    const invalidate = useInvalidateTimesheets();
+    return useMutation({
+        ...LIVE_ONLY,
+        mutationFn: async (input: DecideTimesheetInput) => unwrapAction(await decideTimesheetAction(input)),
+        onSuccess: (_data, input) => {
+            toast.success(input.decision === "APPROVE" ? "Timesheet approved" : "Timesheet rejected");
             invalidate();
         },
         onError: (error) => toast.error(error.message),

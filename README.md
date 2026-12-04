@@ -116,7 +116,7 @@ double quotes and 120 columns.
 - Flow (`/timesheet?period=&step=1|2|3|4`): choose open period → add daily progress (required project, invoicable /
   item val, times, remarks) → view details → submit. Edit/delete only while the sheet is draft/rejected and the
   period is open. Submit is idempotent if already submitted. Overlapping times on the same employee+date are
-  rejected. Approval UI is out of scope for this phase (statuses still include APPROVED/REJECTED).
+  rejected. Managers and leads approve or reject submitted sheets from `/approvals` (`timesheet:approve:*`).
 - HR manages periods and projects at `/timesheet/manage` (`timesheet:manage`). Period labels are auto-generated
   (`{weekOfMonth} WEEK {Mon}#{yy}`). Legacy `/timesheets` redirects to `/timesheet`.
 - Dashboard shows the current open period status and logged minutes. Seed with `pnpm db:seed`
@@ -160,8 +160,9 @@ messages never echo secret values. See `.env.example`.
 ## Project status
 
 Phases 1 (foundation), 2 (authentication, RBAC, audit), 3 (employees, organisation, onboarding), 4 (attendance), 5
-(leave), 6 (timesheets), 7 (payroll) and 8 (employee self-service) are complete. See the phase list in the original
-brief for the build order; each module adds its own schema, permissions, tests and navigation entry together.
+(leave), 6 (timesheets), 7 (payroll), 8 (employee self-service) and 9 (manager and HR tools) are complete. See the
+phase list in the original brief for the build order; each module adds its own schema, permissions, tests and
+navigation entry together.
 
 ## Phase 8 — Employee self-service
 
@@ -175,3 +176,22 @@ brief for the build order; each module adds its own schema, permissions, tests a
 - **Calendar** (`/calendar`): month view of holidays (from attendance) plus company/department events.
 
 Migration: `0014_self_service.sql`. Seed: `pnpm db:seed` (optional `--reset-self-service`).
+
+## Phase 9 — Manager and HR tools
+
+- **Role-aware home dashboard** (`/`): `getDashboardOverview` composes employee, team, HR, payroll-admin and
+  SUPER_ADMIN widgets from existing tables (no new schema). Multi-role users see the union of applicable widgets,
+  still gated by permissions. SUPER_ADMIN keeps system health and admin shortcuts; payroll widgets stay on
+  `PAYROLL_ADMIN` only.
+- **Approvals inbox** (`/approvals`): pending leave (reuse `listLeavesForReview`), timesheet approve/reject
+  (`timesheet:approve:*`), plus HR shortcuts for profile-change and attendance correction/flag queues. Shown in nav
+  when the actor has any approve permission, `employee:manage`, or `attendance:correct`.
+- **Timesheet approvals**: managers and leads can approve or reject submitted sheets in scope (audit
+  `TIMESHEET_APPROVED` / `TIMESHEET_REJECTED`). Self-approval is denied.
+- **Team overview** (`/team`): members list and quick stats with links into team attendance/leave and the approvals
+  inbox (`employee:view:*` / `attendance:view:*`).
+- **Reports** (`/reports`): attendance, leave and timesheet summaries scoped by `report:view:team|department|all`;
+  employee distribution for `report:view:department|all` or `employee:view:all|department`; payroll records only for
+  `report:view:payroll`. Optional attendance CSV export. One Recharts bar chart for department headcount.
+
+No new database migration. Phase 10+ (helpdesk, assets, performance) is not started.

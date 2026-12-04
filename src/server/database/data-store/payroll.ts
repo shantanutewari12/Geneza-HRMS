@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { employeesTable, payrollPeriodsTable, payslipsTable } from "@/drizzle/schemas";
 import type { PayrollPeriodStatus, PayslipStatus } from "@/features/payroll/constants";
 import { db, type Database, type Transaction } from "@/server/database/client";
@@ -271,4 +271,28 @@ export async function findLatestPublishedPayslipForEmployee(
         .orderBy(desc(payrollPeriodsTable.year), desc(payrollPeriodsTable.month))
         .limit(1);
     return (row as PayslipListRow | undefined) ?? null;
+}
+
+export async function countPayslipsByStatus(filter: {
+    periodIds?: readonly string[];
+    status?: PayslipStatus;
+}): Promise<number> {
+    const conditions: SQL[] = [];
+    if (filter.periodIds && filter.periodIds.length > 0) {
+        conditions.push(inArray(payslipsTable.periodId, [...filter.periodIds]));
+    }
+    if (filter.status) conditions.push(eq(payslipsTable.status, filter.status));
+    const [row] = await db
+        .select({ total: count() })
+        .from(payslipsTable)
+        .where(conditions.length ? and(...conditions) : undefined);
+    return Number(row?.total ?? 0);
+}
+
+export async function countPayrollPeriodsByStatus(status: PayrollPeriodStatus): Promise<number> {
+    const [row] = await db
+        .select({ total: count() })
+        .from(payrollPeriodsTable)
+        .where(eq(payrollPeriodsTable.status, status));
+    return Number(row?.total ?? 0);
 }
