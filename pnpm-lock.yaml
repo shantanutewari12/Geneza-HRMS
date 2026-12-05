@@ -17,6 +17,9 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.9
         version: 7.0.9(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
+      '@neondatabase/serverless':
+        specifier: ^1.2.2
+        version: 1.2.2
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -37,7 +40,7 @@ importers:
         version: 4.4.0
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(postgres@4.1.1)
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@neondatabase/serverless@1.2.2)(postgres@4.1.1)
       idb:
         specifier: ^8.0.4
         version: 8.0.4
@@ -1270,6 +1273,10 @@ packages:
   '@napi-rs/canvas@0.1.80':
     resolution: {integrity: sha512-DxuT1ClnIPts1kQx8FBmkk4BQDTfI5kIzywAaMjQSXfNnra5UFU9PwurXrl+Je3bJ6BGsp/zmshVVFbCmyI+ww==}
     engines: {node: '>= 10'}
+
+  '@neondatabase/serverless@1.2.2':
+    resolution: {integrity: sha512-Zkq+/V9o34IKntqe8c0JMjxQ+MLF/t695x4IXHMKchHk/rn8rqpC1oZ3qouh1UFMDr/nRlrCtSlcsaxTmeclJg==}
+    engines: {node: '>=19.0.0'}
 
   '@next/env@16.4.6':
     resolution: {integrity: sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==}
@@ -5613,6 +5620,8 @@ snapshots:
       '@napi-rs/canvas-linux-x64-musl': 0.1.80
       '@napi-rs/canvas-win32-x64-msvc': 0.1.80
 
+  '@neondatabase/serverless@1.2.2': {}
+
   '@next/env@16.4.6': {}
 
   '@next/eslint-plugin-next@16.4.6(eslint@9.39.5(jiti@2.7.0))':
@@ -6748,9 +6757,10 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(postgres@4.1.1):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(@neondatabase/serverless@1.2.2)(postgres@4.1.1):
     optionalDependencies:
       '@electric-sql/pglite': 0.6.1
+      '@neondatabase/serverless': 1.2.2
       postgres: 4.1.1
 
   duck@0.1.12:
