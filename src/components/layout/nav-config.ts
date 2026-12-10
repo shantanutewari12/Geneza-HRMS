@@ -91,26 +91,6 @@ export const navSections: NavSection[] = [
         ],
     },
     {
-        label: "People",
-        items: [
-            { title: "Employees", href: "/employees", icon: UsersRoundIcon, permission: "directory:view" },
-            { title: "Org chart", href: "/org-chart", icon: NetworkIcon, permission: "directory:view" },
-            { title: "My profile", href: "/profile", icon: UserRoundIcon, permission: "employee:view:self" },
-            {
-                title: "Profile requests",
-                href: "/profile/requests",
-                icon: UserRoundIcon,
-                permission: "employee:view:self",
-            },
-            {
-                title: "Review profile changes",
-                href: "/profile/requests/manage",
-                icon: ClipboardCheckIcon,
-                permission: "employee:manage",
-            },
-        ],
-    },
-    {
         label: "Self-service",
         items: [
             { title: "Digital ID", href: "/id-card", icon: IdCardIcon, permission: "employee:view:self" },
@@ -120,14 +100,15 @@ export const navSections: NavSection[] = [
                 icon: FileTextIcon,
                 permission: ["employee:view:self", "document:manage"],
             },
-            { title: "Announcements", href: "/announcements", icon: MegaphoneIcon, permission: "announcement:view" },
-            {
-                title: "Manage announcements",
-                href: "/announcements/manage",
-                icon: SlidersHorizontalIcon,
-                permission: "announcement:manage",
-            },
             { title: "Calendar", href: "/calendar", icon: CalendarDaysIcon },
+            { title: "My payslips", href: "/payroll", icon: WalletIcon, permission: "payroll:view:self" },
+            {
+                title: "My performance",
+                href: "/performance",
+                icon: TargetIcon,
+                permission: "performance:view:self",
+            },
+            { title: "My assets", href: "/assets", icon: LaptopIcon, permission: "asset:view:self" },
             {
                 title: "AI policy library",
                 href: "/ai/manage",
@@ -137,9 +118,10 @@ export const navSections: NavSection[] = [
         ],
     },
     {
-        label: "Attendance",
+        label: "Attendance and timesheet",
         items: [
             { title: "My attendance", href: "/attendance", icon: FingerprintIcon, permission: "attendance:punch" },
+            { title: "Timesheet", href: "/timesheet", icon: ClipboardListIcon, permission: "timesheet:submit" },
             {
                 title: "Team attendance",
                 href: "/attendance/team",
@@ -152,6 +134,12 @@ export const navSections: NavSection[] = [
                 href: "/attendance/manage",
                 icon: ClipboardCheckIcon,
                 permission: ["attendance:correct", "calendar:manage"],
+            },
+            {
+                title: "Timesheet admin",
+                href: "/timesheet/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "timesheet:manage",
             },
         ],
     },
@@ -182,32 +170,35 @@ export const navSections: NavSection[] = [
         ],
     },
     {
-        label: "Timesheets",
+        label: "People",
         items: [
-            { title: "Timesheet", href: "/timesheet", icon: ClipboardListIcon, permission: "timesheet:submit" },
+            { title: "Employees", href: "/employees", icon: UsersRoundIcon, permission: "directory:view" },
+            { title: "Org chart", href: "/org-chart", icon: NetworkIcon, permission: "directory:view" },
+            { title: "My profile", href: "/profile", icon: UserRoundIcon, permission: "employee:view:self" },
             {
-                title: "Timesheet admin",
-                href: "/timesheet/manage",
-                icon: SlidersHorizontalIcon,
-                permission: "timesheet:manage",
+                title: "Profile requests",
+                href: "/profile/requests",
+                icon: UserRoundIcon,
+                permission: "employee:view:self",
             },
-        ],
-    },
-    {
-        label: "Payroll",
-        items: [
-            { title: "My payslips", href: "/payroll", icon: WalletIcon, permission: "payroll:view:self" },
             {
-                title: "Payroll admin",
-                href: "/payroll/manage",
-                icon: SlidersHorizontalIcon,
-                permission: "payroll:manage",
+                title: "Review profile changes",
+                href: "/profile/requests/manage",
+                icon: ClipboardCheckIcon,
+                permission: "employee:manage",
             },
         ],
     },
     {
         label: "Workplace",
         items: [
+            { title: "Announcements", href: "/announcements", icon: MegaphoneIcon, permission: "announcement:view" },
+            {
+                title: "Manage announcements",
+                href: "/announcements/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "announcement:manage",
+            },
             { title: "Helpdesk", href: "/helpdesk", icon: HeadsetIcon, permission: "helpdesk:create" },
             {
                 title: "Helpdesk queue",
@@ -215,18 +206,11 @@ export const navSections: NavSection[] = [
                 icon: InboxIcon,
                 permission: "helpdesk:manage",
             },
-            { title: "My assets", href: "/assets", icon: LaptopIcon, permission: "asset:view:self" },
             {
                 title: "Asset inventory",
                 href: "/assets/manage",
                 icon: SlidersHorizontalIcon,
                 permission: "asset:manage",
-            },
-            {
-                title: "My performance",
-                href: "/performance",
-                icon: TargetIcon,
-                permission: "performance:view:self",
             },
             {
                 title: "Team performance",
@@ -265,6 +249,12 @@ export const navSections: NavSection[] = [
                 permission: "department:manage",
             },
             { title: "Users & roles", href: "/admin/users", icon: UsersIcon, permission: "user:manage" },
+            {
+                title: "Payroll admin",
+                href: "/payroll/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "payroll:manage",
+            },
             { title: "Audit logs", href: "/admin/audit-logs", icon: HistoryIcon, permission: "audit:view" },
         ],
     },

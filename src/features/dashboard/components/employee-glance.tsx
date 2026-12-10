@@ -4,13 +4,10 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { PunchCard } from "@/features/attendance/components/punch-card";
-import { formatMinutes } from "@/features/attendance/utils/attendance-rules";
 import { greetingFor } from "@/features/attendance/utils/clock-card";
-import { useAnnouncementUnreadCount } from "@/features/announcements/hooks/use-announcements";
 import { ApplyLeaveDialog } from "@/features/leave/components/apply-leave-dialog";
 import { LEAVE_DAY_PART_LABELS, type LeaveDayPart } from "@/features/leave/constants";
 import { useGetLeaveSnapshot } from "@/features/leave/hooks/use-leave";
-import { useGetTimesheetSnapshot } from "@/features/timesheets/hooks/use-timesheet";
 import { formatDateKey } from "@/lib/date";
 import { useNow } from "@/lib/hooks/use-now";
 import { cn } from "@/lib/utils";
@@ -96,7 +93,7 @@ function GlanceLinkCard({
     );
 }
 
-/** Employee self-service glance: greeting, clock card, leave/timesheet/announcements, month stats, coming up. */
+/** Employee self-service glance: greeting, clock card, leave balance, month stats, coming up. */
 export function EmployeeGlance({
     overview,
     actorName,
@@ -107,8 +104,6 @@ export function EmployeeGlance({
     const now = useNow(60_000);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const leaveQuery = useGetLeaveSnapshot();
-    const timesheetQuery = useGetTimesheetSnapshot();
-    const announcementsQuery = useAnnouncementUnreadCount();
 
     const firstName = actorName.trim().split(/\s+/)[0] ?? actorName;
     const greeting = now ? greetingFor(now) : "Hello";
@@ -123,9 +118,6 @@ export function EmployeeGlance({
         : "\u00a0";
 
     const balances = leaveBalances(leaveQuery.data?.balances ?? []);
-    const timesheetMinutes = timesheetQuery.data?.totalMinutes ?? 0;
-    const timesheetOpen = Boolean(timesheetQuery.data?.period);
-    const unread = announcementsQuery.data?.unread ?? 0;
     const summary = overview.attendanceSummary;
     const monthLabel = overview.month ? formatDateKey(`${overview.month}-01`, "MMM yyyy") : "";
 
@@ -166,7 +158,7 @@ export function EmployeeGlance({
     );
 
     return (
-        <div className="mx-auto max-w-[1160px] space-y-5 px-6 py-7 md:px-10">
+        <div className="mx-auto max-w-[1160px] space-y-5 px-0 py-2 sm:py-4 md:px-4 md:py-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                     <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -183,31 +175,17 @@ export function EmployeeGlance({
                 </button>
             </div>
 
-            <div className="grid items-start gap-5 lg:grid-cols-[372px_1fr]">
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,372px)_1fr]">
                 <PunchCard />
 
-                <div className="grid gap-5">
-                    <div className="grid gap-5 sm:grid-cols-3">
-                        <GlanceLinkCard href="/leave" title="Leave balance">
-                            <div className="grid grid-cols-3 gap-2">
-                                {balanceCell(balances.casual, "Casual")}
-                                {balanceCell(balances.earned, "Earned")}
-                                {balanceCell(balances.sick, "Sick")}
-                            </div>
-                        </GlanceLinkCard>
-
-                        <GlanceLinkCard href="/timesheet" title={timesheetOpen ? "Timesheet · open" : "Timesheet"}>
-                            <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                                {formatMinutes(timesheetMinutes)}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">Logged this period</p>
-                        </GlanceLinkCard>
-
-                        <GlanceLinkCard href="/announcements" title="Announcements">
-                            <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{unread}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">Unread notices</p>
-                        </GlanceLinkCard>
-                    </div>
+                <div className="grid min-w-0 gap-5">
+                    <GlanceLinkCard href="/leave" title="Leave balance">
+                        <div className="grid grid-cols-3 gap-2">
+                            {balanceCell(balances.casual, "Casual")}
+                            {balanceCell(balances.earned, "Earned")}
+                            {balanceCell(balances.sick, "Sick")}
+                        </div>
+                    </GlanceLinkCard>
 
                     {summary ? (
                         <Link

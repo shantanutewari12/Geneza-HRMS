@@ -112,7 +112,7 @@ export function PunchCard() {
 
                         <div className="space-y-1">
                             <p className="flex items-baseline gap-1.5 tabular-nums" aria-live="off">
-                                <span className="text-5xl font-semibold tracking-tight sm:text-6xl">
+                                <span className="text-4xl font-semibold tracking-tight sm:text-5xl md:text-6xl">
                                     {clock ? clock.time : "--:--"}
                                 </span>
                                 <span className="text-lg font-medium text-muted-foreground sm:text-xl">
