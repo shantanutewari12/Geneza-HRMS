@@ -118,6 +118,17 @@ export function createHuggingfaceLlmProvider(config: HfConfig): LlmProvider {
                 if (text) return text;
             } catch (error) {
                 if (!(error instanceof AppError)) throw error;
+                // Billing/auth failures will not succeed on the classic endpoint either.
+                const message = error.message.toLowerCase();
+                if (
+                    message.includes("(402") ||
+                    message.includes("prepaid credits") ||
+                    message.includes("pre-paid credits") ||
+                    message.includes("(401") ||
+                    message.includes("(403")
+                ) {
+                    throw error;
+                }
                 // Fall through to classic text-generation for models that are not chat-routed.
             }
 

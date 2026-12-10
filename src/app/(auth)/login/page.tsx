@@ -21,9 +21,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     }
 
     return (
-        <Card className="w-full max-w-sm">
-            <CardHeader className="items-center text-center">
-                <BrandLogo variant="full" priority className="mx-auto mb-3 w-56 max-w-full" />
+        <Card className="w-full">
+            <CardHeader className="items-center px-4 text-center sm:px-6">
+                <BrandLogo variant="full" priority className="mx-auto mb-3 w-44 max-w-full sm:w-56" />
                 <CardTitle className="text-lg">Geneza HRMS</CardTitle>
                 <CardDescription>Sign in with your company account</CardDescription>
             </CardHeader>

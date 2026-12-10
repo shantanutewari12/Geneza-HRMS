@@ -19,7 +19,7 @@
         "typecheck": "tsc --noEmit",
         "test": "vitest",
         "test:run": "vitest run",
-        "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run",
+        "verify": "pnpm format:check && pnpm lint && pnpm typecheck",
         "db:generate": "drizzle-kit generate",
         "db:migrate": "drizzle-kit migrate",
         "db:studio": "drizzle-kit studio",

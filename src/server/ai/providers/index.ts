@@ -78,9 +78,11 @@ export function createAiProviders(): AiProviders {
         };
     }
 
-    const embedding = hfToken
+    // HF Inference embeddings also bill (402). Free paths use deterministic mock vectors.
+    const useHfEmbeddings = Boolean(hfToken) && provider === "huggingface";
+    const embedding = useHfEmbeddings
         ? createHuggingfaceEmbeddingProvider({
-              token: hfToken,
+              token: hfToken!,
               embeddingModel: readEmbeddingModel(),
               llmModel: readLlmModel("huggingface"),
           })
@@ -90,7 +92,7 @@ export function createAiProviders(): AiProviders {
         return {
             embedding,
             llm: createExtractiveLlmProvider(),
-            isMock: !hfToken,
+            isMock: !useHfEmbeddings,
             llmAvailable: true,
         };
     }
@@ -100,14 +102,14 @@ export function createAiProviders(): AiProviders {
             return {
                 embedding,
                 llm: createUnavailableLlmProvider(),
-                isMock: !hfToken,
+                isMock: !useHfEmbeddings,
                 llmAvailable: false,
             };
         }
         return {
             embedding,
             llm: createGroqLlmProvider({ token: groqToken, model: readLlmModel("groq") }),
-            isMock: !hfToken,
+            isMock: !useHfEmbeddings,
             llmAvailable: true,
         };
     }

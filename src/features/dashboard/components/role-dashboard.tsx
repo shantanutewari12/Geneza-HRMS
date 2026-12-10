@@ -6,7 +6,6 @@ import {
     ClipboardListIcon,
     DatabaseIcon,
     HistoryIcon,
-    MegaphoneIcon,
     ServerIcon,
     TreePalmIcon,
     UsersIcon,
@@ -175,14 +174,6 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                             <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/employees" />}>
                                 Employees
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                nativeButton={false}
-                                render={<Link href="/announcements/manage" />}
-                            >
-                                Announcements
-                            </Button>
                         </div>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -193,7 +184,6 @@ export function RoleDashboard({ overview, actorName, hasEmployee }: RoleDashboar
                         <DataCard title="Profile change requests" value={hr.pendingProfileChanges} />
                         <DataCard title="Leave pending (all)" value={hr.leavePendingAll} />
                         <DataCard title="Corrections / flags" value={hr.pendingCorrections + hr.flaggedPunches} />
-                        <DataCard title="Unread announcements" value={hr.unreadAnnouncements} icon={MegaphoneIcon} />
                         <DataCard title="Open helpdesk" value={hr.openHelpdeskTickets} />
                         <DataCard title="Open offboarding" value={hr.openOffboardingCases} />
                     </div>

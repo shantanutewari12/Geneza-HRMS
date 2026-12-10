@@ -5,6 +5,7 @@ import { AppError, ForbiddenError, NotFoundError, RateLimitedError } from "@/lib
 import { getTotalPages, normalizePagination } from "@/lib/pagination";
 import { createRateLimiter } from "@/lib/rate-limit";
 import type { Actor } from "@/server/access-control/actor";
+import { buildUnknownTopicGuide, matchAppGuide } from "@/server/ai/app-guide";
 import { buildAiChitchatReply, isAiChitchatMessage } from "@/server/ai/chitchat";
 import { assembleAiPrompt, citationsFromChunks } from "@/server/ai/prompt";
 import { getAiProviders } from "@/server/ai/providers";
@@ -99,10 +100,7 @@ async function generateGroundedAnswer({
     }
 
     if (chunks.length === 0) {
-        return [
-            "I do not have enough indexed HR policy context to answer that question.",
-            "I will not invent company policy. Please ask HR, or ensure the relevant policy document has been uploaded and indexed.",
-        ].join("\n\n");
+        return matchAppGuide(question) ?? buildUnknownTopicGuide(question);
     }
 
     const prompt = assembleAiPrompt({ question, chunks, history });
@@ -156,15 +154,21 @@ export async function askAiAssistant({ actor, input }: { actor: Actor; input: As
     if (isAiChitchatMessage(question)) {
         answer = buildAiChitchatReply(question);
     } else {
-        const chunks = await retrievePolicyChunks({ question });
-        answer = await generateGroundedAnswer({
-            question,
-            chunks,
-            history: prior.map((message) => ({ role: message.role, content: message.content })),
-        });
-        // Citations only when live LLM path ran with retrieved context (not chitchat / missing token).
-        if (chunks.length > 0 && providers.llmAvailable) {
-            citations = citationsFromChunks(chunks);
+        const appGuide = matchAppGuide(question);
+        if (appGuide) {
+            // Personal/app “where do I find X?” — never invent private data; show click-steps instead.
+            answer = appGuide;
+        } else {
+            const chunks = await retrievePolicyChunks({ question });
+            answer = await generateGroundedAnswer({
+                question,
+                chunks,
+                history: prior.map((message) => ({ role: message.role, content: message.content })),
+            });
+            // Citations only when live LLM path ran with retrieved context (not chitchat / missing token).
+            if (chunks.length > 0 && providers.llmAvailable) {
+                citations = citationsFromChunks(chunks);
+            }
         }
     }
 

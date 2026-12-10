@@ -12,6 +12,7 @@ import {
     type QueuedPunch,
     type SendResult,
 } from "@/features/attendance/utils/punch-queue";
+import { playPunchSound } from "@/features/attendance/utils/punch-sound";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 import { queryKeys } from "@/lib/react-query/query-keys";
 import { punchAction } from "@/server/actions/attendance-actions";
@@ -121,6 +122,7 @@ export function usePunch() {
                     return;
                 }
                 await enqueuePunch(store, punch);
+                playPunchSound(kind);
                 toast.warning("No connection. Your punch is saved on this device and will sync automatically.");
             };
 
@@ -131,6 +133,7 @@ export function usePunch() {
                     try {
                         const result = await punchAction({ ...punch, source: "WEB" });
                         if (result.ok) {
+                            playPunchSound(kind);
                             toast.success(kind === "IN" ? "Clocked in" : "Clocked out");
                             refreshAttendance();
                         } else {

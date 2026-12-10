@@ -8,18 +8,20 @@ export const HF_PROVIDER_FAILED_MESSAGE =
     "The AI provider failed to generate an answer. Check your API key, LLM_MODEL, and provider availability, then try again.";
 
 export const HF_BILLING_NOTICE =
-    "Note: Hugging Face Inference Providers returned a billing/credits error (402). Showing an extractive answer from indexed policy text only. Add HF prepaid credits/PRO, or set LLM_PROVIDER=groq with GROQ_API_KEY for free generative answers.";
+    "💡 Quick note: the cloud model needed paid credits, so here’s a friendly answer from your indexed HR policies instead.";
 
 export function isLlmBillingError(error: unknown): boolean {
     if (!(error instanceof Error)) return false;
     const text = error.message.toLowerCase();
     return (
         text.includes("(402") ||
+        text.includes(" 402") ||
         text.includes("pre-paid credits") ||
         text.includes("prepaid credits") ||
         text.includes("purchase pre-paid") ||
         text.includes("subscribe to pro") ||
-        text.includes("payment required")
+        text.includes("payment required") ||
+        text.includes("inference providers require")
     );
 }
 

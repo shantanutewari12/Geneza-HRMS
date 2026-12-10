@@ -61,15 +61,15 @@ export function AiChatWidget() {
     }
 
     return (
-        <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6">
+        <div className="pointer-events-none fixed right-3 bottom-3 z-50 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-3 sm:right-6 sm:bottom-6">
             {open ? (
                 <div
                     ref={panelRef}
                     role="dialog"
                     aria-label="Geneza AI assistant"
                     className={cn(
-                        "pointer-events-auto flex w-[min(100vw-2rem,24rem)] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl",
-                        "h-[min(36rem,calc(100dvh-6.5rem))] animate-in duration-200 zoom-in-95 fade-in slide-in-from-bottom-2",
+                        "pointer-events-auto flex w-[min(100vw-1.5rem,24rem)] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl",
+                        "h-[min(36rem,calc(100dvh-5.5rem))] animate-in duration-200 zoom-in-95 fade-in slide-in-from-bottom-2",
                     )}
                 >
                     <header className="flex items-start gap-2 border-b bg-primary px-3 py-3 text-primary-foreground">
