@@ -67,13 +67,13 @@ export function isAiChitchatMessage(raw: string): boolean {
 export function buildAiChitchatReply(raw: string): string {
     const text = raw.trim().toLowerCase();
     if (/thank|thx|\bty\b/.test(text)) {
-        return "You're welcome. Ask anytime about Geneza HR policies — I'll answer from indexed policy documents only.";
+        return "You're welcome! 😊 Ask me anytime about leave, holidays, or other indexed HR policies.";
     }
     if (/bye|goodbye|see you|good night/.test(text)) {
-        return "Goodbye. I'm here if you need help with Geneza HR policies.";
+        return "Bye for now! 👋 I’m here whenever you need a quick policy check.";
     }
     if (/how are you/.test(text)) {
-        return "I'm Geneza AI, ready to help with company HR policies. What would you like to know?";
+        return "Doing great, thanks! ✨ What HR policy can I help with?";
     }
-    return "Hello! I'm Geneza AI. Ask about leave, holidays, attendance, or other indexed HR policies — I answer only from those documents.";
+    return "Hey! 👋 I’m Geneza AI — ask me about leave, holidays, or other indexed HR policies and I’ll keep it simple.";
 }

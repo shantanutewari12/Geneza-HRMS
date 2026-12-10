@@ -30,14 +30,11 @@ export function AiMessageBubble({
                 <p>{message.content}</p>
                 {!isUser && message.citations && message.citations.length > 0 ? (
                     <div className="mt-2 space-y-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                        <p className="font-medium text-foreground/80">Sources</p>
+                        <p className="font-medium text-foreground/80">📚 Sources</p>
                         {message.citations.map((citation, index) => (
                             <div key={`${citation.documentId}-${citation.chunkIndex}-${index}`}>
                                 <span className="font-medium">{citation.title}</span>
                                 {citation.heading ? ` · ${citation.heading}` : ""}
-                                {citation.excerpt ? (
-                                    <p className="line-clamp-2 opacity-80">{citation.excerpt}</p>
-                                ) : null}
                             </div>
                         ))}
                     </div>
