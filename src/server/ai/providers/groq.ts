@@ -4,7 +4,7 @@ import { HF_PROVIDER_FAILED_MESSAGE } from "@/server/ai/providers/unavailable";
 import type { ChatMessage, LlmProvider } from "./types";
 
 const GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant";
+const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
 
 type GroqConfig = {
     token: string;

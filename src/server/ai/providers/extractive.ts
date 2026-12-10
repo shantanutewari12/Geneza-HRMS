@@ -179,8 +179,12 @@ export function createExtractiveLlmProvider(options?: { notice?: string }): LlmP
             if (!context || /no policy context/i.test(context) || context === "(none)") {
                 return [
                     "🤔 I don’t have indexed HR policy notes for that yet.",
-                    "Try asking about leave or holidays, or ask HR if it’s something personal (like a payslip).",
-                ].join("\n\n");
+                    "",
+                    "Try a leave/holiday policy question, or open the sidebar for personal stuff:",
+                    "💸 Payslips → Payroll → My payslips",
+                    "🌴 Leave → My leave",
+                    "🕒 Attendance → My attendance",
+                ].join("\n");
             }
 
             const question = user.replace(/^Question:\s*/i, "").trim() || user;

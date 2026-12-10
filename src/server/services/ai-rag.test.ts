@@ -180,7 +180,10 @@ describe("askAiAssistant", () => {
             actor: worker.actor,
             input: { question: "What is our secret sabbatical policy?" },
         });
-        expect(result.assistantMessage.content.toLowerCase()).toMatch(/do not have enough|will not invent/);
+        expect(result.assistantMessage.content.toLowerCase()).toMatch(
+            /couldn’t pull a direct answer|could not pull a direct answer|indexed hr policies/,
+        );
+        expect(result.assistantMessage.content).toMatch(/My payslips|My leave/i);
         expect(result.citations).toEqual([]);
     });
 
@@ -210,7 +213,21 @@ describe("askAiAssistant", () => {
             input: { question: "zzzzzyyyyx unrelated quantum flute calibration xyzzy" },
         });
         expect(result.citations).toEqual([]);
-        expect(result.assistantMessage.content.toLowerCase()).toMatch(/do not have enough|will not invent/);
+        expect(result.assistantMessage.content.toLowerCase()).toMatch(
+            /couldn’t pull a direct answer|could not pull a direct answer|indexed hr policies/,
+        );
+        expect(result.assistantMessage.content).toMatch(/My payslips|My leave/i);
+    });
+
+    it("points payslip questions to the dashboard instead of inventing numbers", async () => {
+        const worker = await person({ firstName: "Wes" });
+        const result = await askAiAssistant({
+            actor: worker.actor,
+            input: { question: "can you give me my salary slip?" },
+        });
+        expect(result.citations).toEqual([]);
+        expect(result.assistantMessage.content).toMatch(/My payslips/i);
+        expect(result.assistantMessage.content).toMatch(/\/payroll/);
     });
 
     it("shows a clear configuration message when HF_API_TOKEN is missing", async () => {
