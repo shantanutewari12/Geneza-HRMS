@@ -378,9 +378,7 @@ export function MonthlyAttendanceReport({ today, currentMonth, embedded = false 
                                         >
                                             {item.code === "LATE" ? "L" : item.code}
                                         </span>
-                                        <span>
-                                            <span className="font-medium">{item.code}</span> {item.label}
-                                        </span>
+                                        <span>{item.label}</span>
                                     </li>
                                 ))}
                             </ul>
