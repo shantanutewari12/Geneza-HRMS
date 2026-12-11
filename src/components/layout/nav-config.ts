@@ -92,33 +92,6 @@ export const navSections: NavSection[] = [
         ],
     },
     {
-        label: "Self-service",
-        items: [
-            { title: "Digital ID", href: "/id-card", icon: IdCardIcon, permission: "employee:view:self" },
-            {
-                title: "Documents",
-                href: "/documents",
-                icon: FileTextIcon,
-                permission: ["employee:view:self", "document:manage"],
-            },
-            { title: "Calendar", href: "/calendar", icon: CalendarDaysIcon },
-            { title: "My payslips", href: "/payroll", icon: WalletIcon, permission: "payroll:view:self" },
-            {
-                title: "My performance",
-                href: "/performance",
-                icon: TargetIcon,
-                permission: "performance:view:self",
-            },
-            { title: "My assets", href: "/assets", icon: LaptopIcon, permission: "asset:view:self" },
-            {
-                title: "AI policy library",
-                href: "/ai/manage",
-                icon: SlidersHorizontalIcon,
-                permission: "ai:manage-documents",
-            },
-        ],
-    },
-    {
         label: "Attendance and timesheet",
         items: [
             {
@@ -172,6 +145,33 @@ export const navSections: NavSection[] = [
                 href: "/leave/manage",
                 icon: SlidersHorizontalIcon,
                 permission: ["leave:manage-types", "leave:override"],
+            },
+        ],
+    },
+    {
+        label: "Self-service",
+        items: [
+            { title: "Digital ID", href: "/id-card", icon: IdCardIcon, permission: "employee:view:self" },
+            {
+                title: "Documents",
+                href: "/documents",
+                icon: FileTextIcon,
+                permission: ["employee:view:self", "document:manage"],
+            },
+            { title: "Calendar", href: "/calendar", icon: CalendarDaysIcon },
+            { title: "My payslips", href: "/payroll", icon: WalletIcon, permission: "payroll:view:self" },
+            {
+                title: "My performance",
+                href: "/performance",
+                icon: TargetIcon,
+                permission: "performance:view:self",
+            },
+            { title: "My assets", href: "/assets", icon: LaptopIcon, permission: "asset:view:self" },
+            {
+                title: "AI policy library",
+                href: "/ai/manage",
+                icon: SlidersHorizontalIcon,
+                permission: "ai:manage-documents",
             },
         ],
     },
