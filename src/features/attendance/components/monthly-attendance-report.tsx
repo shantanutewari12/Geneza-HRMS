@@ -359,6 +359,35 @@ export function MonthlyAttendanceReport({ today, currentMonth, embedded = false 
                     </CardContent>
                 </Card>
 
+                {view === "detail" ? (
+                    <Card className="shadow-sm">
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base">Attendance Status Legend</CardTitle>
+                            <CardDescription>Status codes used in the monthly matrix</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <ul className="flex flex-wrap gap-x-4 gap-y-2">
+                                {MATRIX_LEGEND.map((item) => (
+                                    <li key={item.code} className="flex items-center gap-2 text-sm">
+                                        <span
+                                            className={cn(
+                                                "inline-flex size-6 items-center justify-center rounded-md text-[0.65rem] font-semibold",
+                                                MATRIX_TONE[item.code],
+                                            )}
+                                            aria-hidden
+                                        >
+                                            {item.code === "LATE" ? "L" : item.code}
+                                        </span>
+                                        <span>
+                                            <span className="font-medium">{item.code}</span> {item.label}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </CardContent>
+                    </Card>
+                ) : null}
+
                 <Card className="shadow-sm">
                     <CardContent className="pt-4">
                         <DataWrapper
@@ -432,33 +461,6 @@ export function MonthlyAttendanceReport({ today, currentMonth, embedded = false 
                                 </div>
                             </div>
                         ) : null}
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-base">Attendance Status Legend</CardTitle>
-                        <CardDescription>Status codes used in the monthly matrix</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                            {MATRIX_LEGEND.map((item) => (
-                                <li key={item.code} className="flex items-center gap-2 text-sm">
-                                    <span
-                                        className={cn(
-                                            "inline-flex size-6 items-center justify-center rounded-md text-[0.65rem] font-semibold",
-                                            MATRIX_TONE[item.code],
-                                        )}
-                                        aria-hidden
-                                    >
-                                        {item.code === "LATE" ? "L" : item.code}
-                                    </span>
-                                    <span>
-                                        <span className="font-medium">{item.code}</span> {item.label}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
                     </CardContent>
                 </Card>
             </div>
