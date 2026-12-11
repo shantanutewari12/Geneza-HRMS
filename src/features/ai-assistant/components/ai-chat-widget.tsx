@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { AiMessageBubble } from "@/features/ai-assistant/components/ai-message-bubble";
 import { useAiConversationThread, useAiConversations, useAskAi } from "@/features/ai-assistant/hooks/use-ai-assistant";
+import { useChatScrollToBottom } from "@/features/ai-assistant/hooks/use-chat-scroll-to-bottom";
 import { cn } from "@/lib/utils";
 
 const askSchema = z.object({
@@ -34,6 +35,10 @@ export function AiChatWidget() {
     });
 
     const messages = thread.data?.messages ?? [];
+    const lastMessageId = messages.at(-1)?.id ?? null;
+    const scrollTrigger = open ? `${conversationId ?? "new"}:${messages.length}:${lastMessageId}:${ask.isPending}` : null;
+    const bottomRef = useChatScrollToBottom(scrollTrigger);
+
     const subtitle = useMemo(() => {
         if (ask.isPending) return "Thinking…";
         if (!conversationId || messages.length === 0) {
@@ -111,6 +116,10 @@ export function AiChatWidget() {
                                     {messages.map((message) => (
                                         <AiMessageBubble key={message.id} message={message} />
                                     ))}
+                                    {ask.isPending ? (
+                                        <p className="px-1 text-xs text-muted-foreground">Thinking…</p>
+                                    ) : null}
+                                    <div ref={bottomRef} aria-hidden className="h-px w-full" />
                                 </div>
                             ) : (
                                 <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">

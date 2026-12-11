@@ -1063,5 +1063,6 @@ export async function listApprovedLeaveSpans({
         endDate: row.endDate,
         dayPart: row.dayPart,
         name: row.leaveTypeName,
+        isPaid: row.isPaid,
     }));
 }

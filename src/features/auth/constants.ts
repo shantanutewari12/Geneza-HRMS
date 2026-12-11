@@ -28,4 +28,5 @@ export const BASE_ROLE: UserRole = "EMPLOYEE";
 
 export const MAX_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_MINUTES = 15;
+/** Localhost/dev skips lockouts entirely (see authentication.ts). Production keeps the values above. */
 export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;

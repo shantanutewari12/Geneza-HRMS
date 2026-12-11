@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AiMessageBubble } from "@/features/ai-assistant/components/ai-message-bubble";
 import { useAiConversationThread, useAiConversations, useAskAi } from "@/features/ai-assistant/hooks/use-ai-assistant";
+import { useChatScrollToBottom } from "@/features/ai-assistant/hooks/use-chat-scroll-to-bottom";
 import { cn } from "@/lib/utils";
 
 const askSchema = z.object({
@@ -34,6 +35,10 @@ export function AiChat() {
 
     const messages = thread.data?.messages ?? [];
     const emptyChat = !conversationId || messages.length === 0;
+    const lastMessageId = messages.at(-1)?.id ?? null;
+    const bottomRef = useChatScrollToBottom(
+        `${conversationId ?? "new"}:${messages.length}:${lastMessageId}:${ask.isPending}`,
+    );
 
     const subtitle = useMemo(() => {
         if (ask.isPending) return "Thinking…";
@@ -121,6 +126,10 @@ export function AiChat() {
                                         {messages.map((message) => (
                                             <AiMessageBubble key={message.id} message={message} />
                                         ))}
+                                        {ask.isPending ? (
+                                            <p className="px-1 text-xs text-muted-foreground">Thinking…</p>
+                                        ) : null}
+                                        <div ref={bottomRef} aria-hidden className="h-px w-full" />
                                     </div>
                                 </ScrollArea>
                             </DataWrapper>

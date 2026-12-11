@@ -270,6 +270,7 @@ export type LeaveRequestRow = {
     leaveTypeId: string;
     leaveTypeCode: string;
     leaveTypeName: string;
+    isPaid: boolean;
     startDate: string;
     endDate: string;
     dayPart: LeaveRequestRecord["dayPart"];
@@ -297,6 +298,7 @@ const requestColumns = {
     leaveTypeId: leaveRequestsTable.leaveTypeId,
     leaveTypeCode: leaveTypesTable.code,
     leaveTypeName: leaveTypesTable.name,
+    isPaid: leaveTypesTable.isPaid,
     startDate: leaveRequestsTable.startDate,
     endDate: leaveRequestsTable.endDate,
     dayPart: leaveRequestsTable.dayPart,

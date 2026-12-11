@@ -18,6 +18,7 @@ import {
     cancelCorrectionAction,
     createHolidayAction,
     deleteHolidayAction,
+    exportMonthlyAttendanceAction,
     getCorrectionsForReviewAction,
     getFlaggedPunchesAction,
     getHolidaysAction,
@@ -60,10 +61,11 @@ export function useGetPlace(position: { latitude: number; longitude: number } | 
     });
 }
 
-export function useGetMonth(query: MonthQueryInput) {
+export function useGetMonth(query: MonthQueryInput, enabled = true) {
     return useQuery({
         queryKey: keys.withFilter({ view: "month", ...query }),
         queryFn: async () => unwrapAction(await getMonthAction(query)),
+        enabled,
         placeholderData: keepPreviousData,
     });
 }
@@ -83,6 +85,24 @@ export function useGetMonthlyReport(query: MonthlyReportQueryInput, enabled = tr
         queryFn: async () => unwrapAction(await getMonthlyReportAction(query)),
         enabled,
         placeholderData: keepPreviousData,
+    });
+}
+
+export function useExportMonthlyAttendance() {
+    return useMutation({
+        mutationFn: async (input: Omit<MonthlyReportQueryInput, "page" | "pageSize">) =>
+            unwrapAction(await exportMonthlyAttendanceAction(input)),
+        onSuccess: (result) => {
+            const blob = new Blob([result.body], { type: result.contentType });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = result.fileName;
+            anchor.click();
+            URL.revokeObjectURL(url);
+            toast.success("CSV downloaded");
+        },
+        onError: (error) => toast.error(error.message),
     });
 }
 

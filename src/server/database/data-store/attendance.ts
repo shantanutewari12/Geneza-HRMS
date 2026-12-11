@@ -4,11 +4,13 @@ import {
     attendanceCorrectionsTable,
     attendancePunchesTable,
     departmentsTable,
+    designationsTable,
     employeesTable,
     holidaysTable,
     usersTable,
 } from "@/drizzle/schemas";
 import type { CorrectionStatus } from "@/features/attendance/constants";
+import type { EmployeeStatus } from "@/features/employees/constants";
 import { db, type Database, type Transaction } from "@/server/database/client";
 
 type Executor = Database | Transaction;
@@ -190,9 +192,15 @@ export type AttendanceEmployee = {
     firstName: string;
     lastName: string | null;
     departmentName: string | null;
+    designationId: string | null;
+    designationName: string | null;
+    status: EmployeeStatus;
     dateOfJoining: string;
     exitDate: string | null;
 };
+
+/** Emp Status filter for the monthly report: Active = not EXITED; Exited = EXITED. */
+export type AttendanceEmployeeStatusFilter = "ACTIVE" | "EXITED";
 
 /**
  * Employees (within `scopeCondition`) who were employed at some point between `from` and `to`, so past days still
@@ -204,6 +212,8 @@ export async function listAttendanceEmployees(filter: {
     to: string;
     search?: string;
     departmentId?: string;
+    designationId?: string;
+    employeeStatus?: AttendanceEmployeeStatusFilter;
     offset: number;
     limit: number;
 }): Promise<{ items: AttendanceEmployee[]; total: number }> {
@@ -212,6 +222,12 @@ export async function listAttendanceEmployees(filter: {
         lte(employeesTable.dateOfJoining, filter.to),
         or(isNull(employeesTable.exitDate), gte(employeesTable.exitDate, filter.from)),
         filter.departmentId ? eq(employeesTable.departmentId, filter.departmentId) : undefined,
+        filter.designationId ? eq(employeesTable.designationId, filter.designationId) : undefined,
+        filter.employeeStatus === "EXITED"
+            ? eq(employeesTable.status, "EXITED")
+            : filter.employeeStatus === "ACTIVE"
+              ? sql`${employeesTable.status} <> 'EXITED'`
+              : undefined,
     ];
     if (filter.search) {
         const pattern = likePattern(filter.search);
@@ -227,11 +243,15 @@ export async function listAttendanceEmployees(filter: {
                 firstName: employeesTable.firstName,
                 lastName: employeesTable.lastName,
                 departmentName: departmentsTable.name,
+                designationId: employeesTable.designationId,
+                designationName: designationsTable.name,
+                status: employeesTable.status,
                 dateOfJoining: employeesTable.dateOfJoining,
                 exitDate: employeesTable.exitDate,
             })
             .from(employeesTable)
             .leftJoin(departmentsTable, eq(departmentsTable.id, employeesTable.departmentId))
+            .leftJoin(designationsTable, eq(designationsTable.id, employeesTable.designationId))
             .where(where)
             .orderBy(asc(employeesTable.firstName), asc(employeesTable.lastName), asc(employeesTable.employeeCode))
             .limit(filter.limit)

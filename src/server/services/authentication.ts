@@ -26,12 +26,20 @@ type AuthenticatorDeps = {
 };
 
 const WINDOW_MS = 15 * 60_000;
+/** Local/dev: allow many typos without locking accounts or tripping IP/email throttles. */
+const isDevLogin = process.env.NODE_ENV !== "production";
 
 export function createAuthenticator({
     now = () => new Date(),
     // Per IP+email stops guessing against one account; per-IP stops spraying many accounts.
-    emailLimiter = createRateLimiter({ limit: 10, windowMs: WINDOW_MS }),
-    ipLimiter = createRateLimiter({ limit: 60, windowMs: WINDOW_MS }),
+    emailLimiter = createRateLimiter({
+        limit: isDevLogin ? 1_000 : 10,
+        windowMs: WINDOW_MS,
+    }),
+    ipLimiter = createRateLimiter({
+        limit: isDevLogin ? 2_000 : 60,
+        windowMs: WINDOW_MS,
+    }),
 }: AuthenticatorDeps = {}) {
     return {
         async authenticate(rawInput: unknown, meta: { ip: string }): Promise<AuthResult> {
@@ -50,26 +58,30 @@ export function createAuthenticator({
             if (!user) return { ok: false, reason: "invalid" };
 
             const current = now();
-            if (user.lockedUntil && user.lockedUntil > current) return { ok: false, reason: "invalid" };
+            if (!isDevLogin && user.lockedUntil && user.lockedUntil > current) {
+                return { ok: false, reason: "invalid" };
+            }
             if (user.lockedUntil) {
-                // Lock has expired: start from a clean slate so one typo does not re-lock the account.
+                // Lock has expired (or we're in development): clear so a typo does not keep blocking login.
                 await resetLoginFailures(user.id);
                 user = { ...user, failedLoginAttempts: 0, lockedUntil: null };
             }
 
             if (!passwordMatches) {
-                const { lockedNow } = await recordFailedLogin(user.id, {
-                    maxAttempts: MAX_LOGIN_ATTEMPTS,
-                    lockUntil: new Date(current.getTime() + LOCKOUT_MINUTES * 60_000),
-                });
-                if (lockedNow) {
-                    await writeAuditLog({
-                        actorUserId: null,
-                        action: "LOGIN_LOCKED",
-                        entityType: "user",
-                        entityId: user.id,
-                        context: { ip: meta.ip, reason: `${MAX_LOGIN_ATTEMPTS} failed sign-in attempts` },
+                if (!isDevLogin) {
+                    const { lockedNow } = await recordFailedLogin(user.id, {
+                        maxAttempts: MAX_LOGIN_ATTEMPTS,
+                        lockUntil: new Date(current.getTime() + LOCKOUT_MINUTES * 60_000),
                     });
+                    if (lockedNow) {
+                        await writeAuditLog({
+                            actorUserId: null,
+                            action: "LOGIN_LOCKED",
+                            entityType: "user",
+                            entityId: user.id,
+                            context: { ip: meta.ip, reason: `${MAX_LOGIN_ATTEMPTS} failed sign-in attempts` },
+                        });
+                    }
                 }
                 return { ok: false, reason: "invalid" };
             }

@@ -148,6 +148,8 @@ export type DayRecord = {
     /** Approved leave covering the day (the leave type's name), whether or not it ended up marking the day. */
     leaveName: string | null;
     leaveDayPart: LeaveDayPart | null;
+    /** From the leave type; null when the day has no approved leave. */
+    leaveIsPaid: boolean | null;
 };
 
 export function isWeeklyOff(date: string, policy = ATTENDANCE_POLICY): boolean {
@@ -198,6 +200,7 @@ export function evaluateDay({
         holidayName: holidayName ?? null,
         leaveName: leave?.name ?? null,
         leaveDayPart: leave?.dayPart ?? null,
+        leaveIsPaid: leave ? leave.isPaid : null,
     };
 
     if (date < employment.joinDate || (employment.exitDate !== null && date > employment.exitDate)) {

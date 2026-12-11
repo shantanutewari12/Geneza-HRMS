@@ -1,9 +1,9 @@
 import { addDays } from "@/features/attendance/utils/ist";
 import type { LeaveDayPart } from "@/features/leave/constants";
 
-export type LeaveOnDay = { name: string; dayPart: LeaveDayPart };
+export type LeaveOnDay = { name: string; dayPart: LeaveDayPart; isPaid: boolean };
 
-type LeaveSpan = { startDate: string; endDate: string; dayPart: LeaveDayPart; name: string };
+type LeaveSpan = { startDate: string; endDate: string; dayPart: LeaveDayPart; name: string; isPaid: boolean };
 
 /**
  * The leave covering each calendar day between `from` and `to`. Used to mark approved leave on the attendance
@@ -15,7 +15,9 @@ export function leaveByDay(spans: readonly LeaveSpan[], from: string, to: string
         const start = span.startDate < from ? from : span.startDate;
         const end = span.endDate > to ? to : span.endDate;
         for (let date = start; date <= end; date = addDays(date, 1)) {
-            if (!byDay.has(date)) byDay.set(date, { name: span.name, dayPart: span.dayPart });
+            if (!byDay.has(date)) {
+                byDay.set(date, { name: span.name, dayPart: span.dayPart, isPaid: span.isPaid });
+            }
         }
     }
     return byDay;
