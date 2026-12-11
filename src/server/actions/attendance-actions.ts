@@ -26,6 +26,7 @@ import {
     cancelCorrection,
     createHoliday,
     deleteHoliday,
+    exportMonthlyAttendanceCsv,
     getAttendanceMonth,
     getDailyRoster,
     getMonthlyReport,
@@ -42,6 +43,12 @@ import {
 } from "@/server/services/attendance";
 
 const TEAM_VIEW = ["attendance:view:team", "attendance:view:department", "attendance:view:all"] as const;
+const MONTHLY_VIEW = [
+    "attendance:view:self",
+    "attendance:view:team",
+    "attendance:view:department",
+    "attendance:view:all",
+] as const;
 
 /** Clock in / clock out. Signing in never does this: attendance is only ever recorded by an explicit punch. */
 export const punchAction = secureAction({
@@ -83,9 +90,15 @@ export const getRosterAction = secureAction({
 });
 
 export const getMonthlyReportAction = secureAction({
-    permission: TEAM_VIEW,
+    permission: MONTHLY_VIEW,
     schema: monthlyReportQuerySchema,
     handler: ({ actor, input }) => getMonthlyReport({ actor, query: input }),
+});
+
+export const exportMonthlyAttendanceAction = secureAction({
+    permission: MONTHLY_VIEW,
+    schema: monthlyReportQuerySchema.omit({ page: true, pageSize: true }),
+    handler: ({ actor, input }) => exportMonthlyAttendanceCsv({ actor, query: input }),
 });
 
 export const requestCorrectionAction = secureAction({

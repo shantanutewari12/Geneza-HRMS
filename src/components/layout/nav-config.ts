@@ -5,7 +5,6 @@ import {
     ClipboardCheckIcon,
     ClipboardListIcon,
     FileTextIcon,
-    FingerprintIcon,
     HeadsetIcon,
     HistoryIcon,
     IdCardIcon,
@@ -36,6 +35,8 @@ export type NavItem = {
     activeFor?: readonly string[];
     /** Any-of. Omit to show the item to every signed-in user. This only hides links; the server enforces access. */
     permission?: PermissionType | readonly PermissionType[];
+    /** Nested links under a collapsible group (sidebar submenu). */
+    children?: readonly NavItem[];
 };
 export type NavSection = { label: string; items: NavItem[] };
 
@@ -120,17 +121,22 @@ export const navSections: NavSection[] = [
     {
         label: "Attendance and timesheet",
         items: [
-            { title: "My attendance", href: "/attendance", icon: FingerprintIcon, permission: "attendance:punch" },
+            {
+                title: "Attendance",
+                href: "/attendance",
+                activeFor: ["/attendance/team", "/attendance/monthly", "/attendance/employee"],
+                icon: CalendarCheckIcon,
+                permission: [
+                    "attendance:view:self",
+                    "attendance:view:team",
+                    "attendance:view:department",
+                    "attendance:view:all",
+                    "attendance:punch",
+                ],
+            },
             { title: "Timesheet", href: "/timesheet", icon: ClipboardListIcon, permission: "timesheet:submit" },
             {
-                title: "Team attendance",
-                href: "/attendance/team",
-                activeFor: ["/attendance/employee"],
-                icon: CalendarCheckIcon,
-                permission: ["attendance:view:team", "attendance:view:department", "attendance:view:all"],
-            },
-            {
-                title: "Attendance admin",
+                title: "Corrections / Regularization",
                 href: "/attendance/manage",
                 icon: ClipboardCheckIcon,
                 permission: ["attendance:correct", "calendar:manage"],
@@ -267,8 +273,19 @@ export function filterNavSections(sections: NavSection[], granted: readonly Perm
         const required = Array.isArray(item.permission) ? item.permission : [item.permission];
         return required.some((permission: PermissionType) => grantedSet.has(permission));
     };
+    const filterItem = (item: NavItem): NavItem | null => {
+        if (item.children?.length) {
+            const children = item.children.map(filterItem).filter((child): child is NavItem => child !== null);
+            if (children.length === 0) return null;
+            return { ...item, children };
+        }
+        return isVisible(item) ? item : null;
+    };
     return sections
-        .map((section) => ({ ...section, items: section.items.filter(isVisible) }))
+        .map((section) => ({
+            ...section,
+            items: section.items.map(filterItem).filter((item): item is NavItem => item !== null),
+        }))
         .filter((section) => section.items.length > 0);
 }
 
@@ -276,13 +293,14 @@ export function isNavItemActive(pathname: string, href: string): boolean {
     return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function flattenNavItems(items: readonly NavItem[]): NavItem[] {
+    return items.flatMap((item) => (item.children?.length ? [...item.children] : [item]));
+}
+
 /** The one menu item to highlight: the longest matching path, so a parent and its child never both light up. */
-export function findActiveNavHref(
-    pathname: string,
-    items: readonly { href: string; activeFor?: readonly string[] }[],
-): string | null {
+export function findActiveNavHref(pathname: string, items: readonly NavItem[]): string | null {
     let best: { href: string; length: number } | null = null;
-    for (const item of items) {
+    for (const item of flattenNavItems(items)) {
         for (const path of [item.href, ...(item.activeFor ?? [])]) {
             if (isNavItemActive(pathname, path) && (best === null || path.length > best.length)) {
                 best = { href: item.href, length: path.length };
@@ -290,4 +308,13 @@ export function findActiveNavHref(
         }
     }
     return best?.href ?? null;
+}
+
+export function navGroupContainsActive(pathname: string, item: NavItem, activeHref: string | null): boolean {
+    if (!item.children?.length) return item.href === activeHref;
+    return item.children.some(
+        (child) =>
+            child.href === activeHref ||
+            (child.activeFor ?? []).some((path) => isNavItemActive(pathname, path) && child.href === activeHref),
+    );
 }

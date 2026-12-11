@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CORRECTION_STATUSES, PUNCH_KINDS } from "@/features/attendance/constants";
 import { isDateKey, parseMonthKey } from "@/features/attendance/utils/ist";
+import { MATRIX_CODES } from "@/features/attendance/utils/matrix-status";
 
 const pagination = {
     page: z.number().int().positive().optional(),
@@ -69,7 +70,13 @@ export const monthlyReportQuerySchema = z.object({
     month: monthKeySchema,
     search: z.string().trim().max(100).optional(),
     departmentId: z.uuid().optional(),
-    ...pagination,
+    designationId: z.uuid().optional(),
+    /** Active = not EXITED; Exited = EXITED (from offboarding). */
+    employeeStatus: z.enum(["ACTIVE", "EXITED"]).optional(),
+    /** Matrix badge code; filters employees who have at least one matching day in the month. */
+    attendanceStatus: z.enum(MATRIX_CODES).optional(),
+    page: z.number().int().positive().optional(),
+    pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
 });
 
 const correctionFields = {

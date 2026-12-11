@@ -1,35 +1,34 @@
 import type { Metadata } from "next";
-import { AttendanceCalendar } from "@/features/attendance/components/attendance-calendar";
-import { MyCorrections } from "@/features/attendance/components/my-corrections";
+import { Suspense } from "react";
+import { AttendanceHub } from "@/features/attendance/components/attendance-hub";
 import { istDateKey } from "@/features/attendance/utils/ist";
 import { requirePagePermission } from "@/server/access-control/guards";
 
-export const metadata: Metadata = { title: "My attendance" };
+export const metadata: Metadata = { title: "Attendance" };
 export const dynamic = "force-dynamic";
 
-export default async function MyAttendancePage() {
-    const actor = await requirePagePermission("attendance:view:self");
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+    const actor = await requirePagePermission([
+        "attendance:view:self",
+        "attendance:view:team",
+        "attendance:view:department",
+        "attendance:view:all",
+        "attendance:punch",
+    ]);
     const today = istDateKey(new Date());
+    const params = await searchParams;
+    const showMine = actor.permissions.has("attendance:view:self");
+    const defaultTab = params.tab === "report" ? "report" : showMine ? "mine" : "report";
 
     return (
-        <div className="space-y-4">
-            <div>
-                <h1 className="text-xl font-semibold tracking-tight">My attendance</h1>
-                <p className="text-sm text-muted-foreground">
-                    View your monthly attendance, check your summary and track any correction requests.
-                </p>
-            </div>
-            {actor.employeeId ? (
-                <>
-                    <AttendanceCalendar initialMonth={today.slice(0, 7)} today={today} />
-                    <MyCorrections />
-                </>
-            ) : (
-                <p className="rounded-lg border p-6 text-sm text-muted-foreground">
-                    Your account is not linked to an employee record, so there is no attendance to show. Ask HR to link
-                    it.
-                </p>
-            )}
-        </div>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading attendance…</p>}>
+            <AttendanceHub
+                today={today}
+                currentMonth={today.slice(0, 7)}
+                hasEmployeeRecord={Boolean(actor.employeeId)}
+                showMine={showMine}
+                defaultTab={defaultTab}
+            />
+        </Suspense>
     );
 }

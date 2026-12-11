@@ -17,11 +17,19 @@ import {
     PunchRuleError,
     resolvePunchTime,
     summariseDays,
+    type AttendanceSummary,
     type DayRecord,
 } from "@/features/attendance/utils/attendance-rules";
 import { addDays, istDateKey, istInstant, monthRange } from "@/features/attendance/utils/ist";
+import {
+    monthHasMatrixCode,
+    summariseMatrixDays,
+    toMatrixCode,
+    type MatrixCode,
+    type MatrixSummary,
+} from "@/features/attendance/utils/matrix-status";
 import type { Place } from "@/features/attendance/utils/place";
-import { getEmployeeFullName } from "@/features/employees/constants";
+import { getEmployeeFullName, type EmployeeStatus } from "@/features/employees/constants";
 import { leaveByDay, type LeaveOnDay } from "@/features/leave/utils/leave-days";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getTotalPages, normalizePagination, type Paginated } from "@/lib/pagination";
@@ -49,6 +57,7 @@ import {
     updateCorrectionRow,
     voidPunchesForDay,
     type AttendanceEmployee,
+    type AttendanceEmployeeStatusFilter,
     type CorrectionRecord,
     type PunchRecord,
 } from "@/server/database/data-store/attendance";
@@ -352,6 +361,7 @@ export async function getAttendanceMonth({
 }
 
 const EVERYONE_LIMIT = 1000;
+const MONTHLY_CHUNK = 100;
 
 async function loadScopedPopulation({
     actor,
@@ -386,6 +396,19 @@ function requireTeamView(actor: Actor) {
     }
 }
 
+/** Monthly matrix: own row (self) or team / department / company view. */
+function requireMonthlyView(actor: Actor) {
+    const allowed = [
+        "attendance:view:self",
+        "attendance:view:team",
+        "attendance:view:department",
+        "attendance:view:all",
+    ] as const;
+    if (!allowed.some((permission) => actor.permissions.has(permission))) {
+        throw new ForbiddenError("You do not have permission to view the monthly attendance report.");
+    }
+}
+
 function paginate<T>(items: T[], pagination: { page?: number; pageSize?: number }): Paginated<T> {
     const { page, pageSize, offset } = normalizePagination(pagination);
     return {
@@ -395,6 +418,11 @@ function paginate<T>(items: T[], pagination: { page?: number; pageSize?: number 
         pageSize,
         totalPages: getTotalPages(items.length, pageSize),
     };
+}
+
+function csvEscape(value: string) {
+    if (/[",\n]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
+    return value;
 }
 
 export type RosterItem = {
@@ -463,60 +491,267 @@ export async function getDailyRoster({
     return { ...paginate(rows, query), counts: summariseDays(rows.map((row) => row.day)), date: query.date };
 }
 
-export type ReportItem = Omit<RosterItem, "day"> & { summary: ReturnType<typeof summariseDays> };
+/** One day cell in the monthly matrix (no punch list — DayDetailsPanel loads that via getAttendanceMonth). */
+export type ReportDayCell = {
+    date: string;
+    status: DayRecord["status"];
+    code: MatrixCode;
+    late: boolean;
+    firstIn: Date | null;
+    lastOut: Date | null;
+    workedMinutes: number;
+    holidayName: string | null;
+    leaveName: string | null;
+    leaveIsPaid: boolean | null;
+};
 
-/** One line per employee in the caller's scope: the month's attendance totals. */
-export async function getMonthlyReport({
-    actor,
-    query,
-    now = new Date(),
-}: { actor: Actor; query: MonthlyReportQueryInput } & Clock) {
-    requireTeamView(actor);
-    const { from, to } = monthRange(query.month);
-    const people = await loadScopedPopulation({
-        actor,
-        from,
-        to,
-        search: query.search,
-        departmentId: query.departmentId,
-    });
-    const [punches, holidays, leave] = await Promise.all([
-        listPunchesForEmployees(
-            people.map((person) => person.id),
-            from,
-            to,
-        ),
-        holidayNames(from, to),
-        leaveCalendars(
-            people.map((person) => person.id),
-            from,
-            to,
-        ),
-    ]);
-    const punchesByEmployee = new Map<string, PunchRecord[]>();
-    for (const punch of punches) {
-        punchesByEmployee.set(punch.employeeId, [...(punchesByEmployee.get(punch.employeeId) ?? []), punch]);
-    }
+export type ReportItem = {
+    id: string;
+    employeeCode: string;
+    firstName: string;
+    lastName: string | null;
+    departmentName: string | null;
+    designationName: string | null;
+    status: EmployeeStatus;
+    days: ReportDayCell[];
+    summary: AttendanceSummary;
+    matrixSummary: MatrixSummary;
+};
 
-    const rows: ReportItem[] = people.map((person) => ({
+function toReportDayCells(days: DayView[]): ReportDayCell[] {
+    return days.map((day) => ({
+        date: day.date,
+        status: day.status,
+        code: toMatrixCode(day),
+        late: day.late,
+        firstIn: day.firstIn,
+        lastOut: day.lastOut,
+        workedMinutes: day.workedMinutes,
+        holidayName: day.holidayName,
+        leaveName: day.leaveName,
+        leaveIsPaid: day.leaveIsPaid,
+    }));
+}
+
+function buildReportItem(person: AttendanceEmployee, days: DayView[]): ReportItem {
+    return {
         id: person.id,
         employeeCode: person.employeeCode,
         firstName: person.firstName,
         lastName: person.lastName,
         departmentName: person.departmentName,
-        summary: summariseDays(
-            evaluateRange({
-                from,
-                to,
-                punches: punchesByEmployee.get(person.id) ?? [],
-                holidays,
-                leave: leave.get(person.id),
-                employment: employmentOf(person),
-                now,
-            }),
-        ),
-    }));
-    return { ...paginate(rows, query), month: query.month };
+        designationName: person.designationName,
+        status: person.status,
+        days: toReportDayCells(days),
+        summary: summariseDays(days),
+        matrixSummary: summariseMatrixDays(days),
+    };
+}
+
+async function evaluatePeopleMonth({
+    people,
+    from,
+    to,
+    holidays,
+    now,
+}: {
+    people: readonly AttendanceEmployee[];
+    from: string;
+    to: string;
+    holidays: Map<string, string>;
+    now: Date;
+}): Promise<ReportItem[]> {
+    if (people.length === 0) return [];
+    const ids = people.map((person) => person.id);
+    const [punches, leave] = await Promise.all([listPunchesForEmployees(ids, from, to), leaveCalendars(ids, from, to)]);
+    const punchesByEmployee = new Map<string, PunchRecord[]>();
+    for (const punch of punches) {
+        punchesByEmployee.set(punch.employeeId, [...(punchesByEmployee.get(punch.employeeId) ?? []), punch]);
+    }
+    return people.map((person) => {
+        const days = evaluateRange({
+            from,
+            to,
+            punches: punchesByEmployee.get(person.id) ?? [],
+            holidays,
+            leave: leave.get(person.id),
+            employment: employmentOf(person),
+            now,
+        });
+        return buildReportItem(person, days);
+    });
+}
+
+type MonthlyPopulationFilter = {
+    search?: string;
+    departmentId?: string;
+    designationId?: string;
+    employeeStatus?: AttendanceEmployeeStatusFilter;
+};
+
+/**
+ * Paginated monthly matrix for the caller's attendance scope (self / team / department / all).
+ * SQL-paginates employees; when `attendanceStatus` is set, walks employees in chunks and keeps matches.
+ */
+export async function getMonthlyReport({
+    actor,
+    query,
+    now = new Date(),
+}: { actor: Actor; query: MonthlyReportQueryInput } & Clock) {
+    requireMonthlyView(actor);
+    const { from, to } = monthRange(query.month);
+    const { page, pageSize, offset } = normalizePagination({
+        page: query.page,
+        pageSize: query.pageSize ?? 10,
+    });
+    const scope = resolveEmployeeScope(actor, "attendance", "view");
+    const scopeCondition = employeeScopeCondition(scope);
+    const population: MonthlyPopulationFilter = {
+        search: query.search || undefined,
+        departmentId: query.departmentId,
+        designationId: query.designationId,
+        employeeStatus: query.employeeStatus,
+    };
+    const holidays = await holidayNames(from, to);
+    const attendanceStatus = query.attendanceStatus;
+
+    if (!attendanceStatus) {
+        const { items: people, total } = await listAttendanceEmployees({
+            scopeCondition,
+            from,
+            to,
+            ...population,
+            offset,
+            limit: pageSize,
+        });
+        const rows = await evaluatePeopleMonth({ people, from, to, holidays, now });
+        return {
+            items: rows,
+            total,
+            page,
+            pageSize,
+            totalPages: getTotalPages(total, pageSize),
+            month: query.month,
+            from,
+            to,
+        };
+    }
+
+    // Status filter: scan scoped employees in chunks (one punch/leave query per chunk), then paginate matches.
+    const matches: ReportItem[] = [];
+    let scanned = 0;
+    let knownTotal = 0;
+    for (;;) {
+        const { items: chunk, total } = await listAttendanceEmployees({
+            scopeCondition,
+            from,
+            to,
+            ...population,
+            offset: scanned,
+            limit: MONTHLY_CHUNK,
+        });
+        knownTotal = total;
+        if (chunk.length === 0) break;
+        scanned += chunk.length;
+        const evaluated = await evaluatePeopleMonth({ people: chunk, from, to, holidays, now });
+        for (const row of evaluated) {
+            if (monthHasMatrixCode(row.days, attendanceStatus)) matches.push(row);
+        }
+        if (scanned >= knownTotal) break;
+    }
+
+    return {
+        items: matches.slice(offset, offset + pageSize),
+        total: matches.length,
+        page,
+        pageSize,
+        totalPages: getTotalPages(matches.length, pageSize),
+        month: query.month,
+        from,
+        to,
+    };
+}
+
+/** CSV of the monthly matrix (detail codes per day) for everyone matching the current filters and role scope. */
+export async function exportMonthlyAttendanceCsv({
+    actor,
+    query,
+    now = new Date(),
+}: {
+    actor: Actor;
+    query: Omit<MonthlyReportQueryInput, "page" | "pageSize">;
+} & Clock) {
+    requireMonthlyView(actor);
+    const { from, to } = monthRange(query.month);
+    const all: ReportItem[] = [];
+    let page = 1;
+    for (;;) {
+        const batch = await getMonthlyReport({
+            actor,
+            query: { ...query, page, pageSize: 50 },
+            now,
+        });
+        all.push(...batch.items);
+        if (page >= batch.totalPages || batch.items.length === 0) break;
+        page += 1;
+        if (page > 500) break;
+    }
+
+    const dayHeaders: string[] = [];
+    for (let date = from; date <= to; date = addDays(date, 1)) {
+        dayHeaders.push(date.slice(8));
+    }
+
+    const header = [
+        "Employee code",
+        "Name",
+        "Department",
+        "Designation",
+        "Emp Status",
+        ...dayHeaders,
+        "Present",
+        "Absent",
+        "Late",
+        "Holiday",
+        "Week Off",
+        "On Leave",
+        "LWP",
+        "Total Working Days",
+    ];
+
+    const lines = [
+        header.join(","),
+        ...all.map((row) => {
+            const name = [row.firstName, row.lastName].filter(Boolean).join(" ");
+            const byDate = new Map(row.days.map((day) => [day.date, day.code]));
+            const dayCodes: string[] = [];
+            for (let date = from; date <= to; date = addDays(date, 1)) {
+                dayCodes.push(byDate.get(date) ?? "-");
+            }
+            return [
+                row.employeeCode,
+                csvEscape(name),
+                csvEscape(row.departmentName ?? ""),
+                csvEscape(row.designationName ?? ""),
+                row.status === "EXITED" ? "Exited" : "Active",
+                ...dayCodes,
+                row.matrixSummary.present,
+                row.matrixSummary.absent,
+                row.matrixSummary.late,
+                row.matrixSummary.holiday,
+                row.matrixSummary.weekOff,
+                row.matrixSummary.onLeave,
+                row.matrixSummary.lwp,
+                row.matrixSummary.totalWorkingDays,
+            ].join(",");
+        }),
+    ];
+
+    return {
+        fileName: `monthly-attendance-${query.month}.csv`,
+        contentType: "text/csv; charset=utf-8",
+        body: lines.join("\n"),
+    };
 }
 
 // ---------------------------------------------------------------- corrections

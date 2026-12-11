@@ -103,9 +103,10 @@ export function AttendanceCalendar({ initialMonth, today, employeeId }: Attendan
                                     {WEEKDAYS.map((weekday, index) => (
                                         <div
                                             key={weekday}
-                                            className={cn("py-1", index >= 5 && "text-muted-foreground/60")}
+                                            className={cn("truncate py-1", index >= 5 && "text-muted-foreground/60")}
                                         >
-                                            {weekday}
+                                            <span className="@min-[20rem]:hidden">{weekday.slice(0, 1)}</span>
+                                            <span className="hidden @min-[20rem]:inline">{weekday}</span>
                                         </div>
                                     ))}
                                 </div>

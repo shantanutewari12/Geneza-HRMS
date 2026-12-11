@@ -25,7 +25,7 @@ export const getDepartmentsAction = secureAction({
 });
 
 export const getDesignationsAction = secureAction({
-    permission: ["employee:manage", "department:manage"],
+    permission: ["directory:view", "employee:manage", "department:manage"],
     schema: empty,
     handler: () => listDesignations(),
 });
